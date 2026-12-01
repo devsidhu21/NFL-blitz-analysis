@@ -1,0 +1,206 @@
+"""Generate 'nfl blitz limitations and known errors' (HTML for upload to Google Docs)."""
+from config import DATA as _DATA, OUT as _OUT, BDB2020 as _BDB2020, LAST_GAME_DATE_2026  # noqa: E402
+import html
+import os
+
+PAPER = os.environ.get("PAPER_URL", "https://docs.google.com/document/d/1S9jQKZ5Jyj43DCyeF_riv-PEjdBPZmg5uluiMRqp42I/edit")
+NOTES = os.environ.get("NOTES_URL", "https://docs.google.com/document/d/1vE-Fg0adZqX4V-diZqBgrG-3YfXVgRRmj_Op5Ve26_k/edit")
+SHEET = os.environ.get("SHEET_URL", "https://docs.google.com/spreadsheets/d/1uxo5YICNseaiY9Q7kv_Eb2kbj_W-Ug8dx90LRdoihPw/edit")
+FACTLOG = os.environ.get("FACTLOG_URL", "https://docs.google.com/document/d/1HBcCwq2J7cMofN60QXJSq2viZpT9_Ks_LoxgCwoKPBM/edit")
+NOTEBOOK = os.environ.get("NOTEBOOK_URL", "https://colab.research.google.com/drive/1xg8sCF5W90Ho3BoUKnPI_US9punU9vKG")
+FOLDER = "https://drive.google.com/drive/folders/1zdfazSlFIFJuynVBgDBMYPQ3sct4Fwhk"
+E = html.escape
+
+
+def a(t, u):
+    return f"<a href='{u}'>{E(t)}</a>"
+
+
+def table(headers, rows):
+    h = "<table border='1' cellpadding='4' style='border-collapse:collapse;font-size:9.5pt'><tr>"
+    h += "".join(f"<th style='background:#f3f3f3'>{E(c)}</th>" for c in headers) + "</tr>"
+    for r in rows:
+        h += "<tr>" + "".join(f"<td>{E(c)}</td>" for c in r) + "</tr>"
+    return h + "</table>"
+
+
+HDR = ["Issue", "Severity", "What it affects", "How big (evidence)", "What was done", "Still open"]
+H = ["<h1>nfl blitz limitations and known errors</h1>",
+     f"<p><i>Every known weakness in the data, methods and conclusions of the blitz project, with how large it is, what has been done about it, and what is still open. "
+     f"Written November 30, 2026. Companion to the {a('paper draft', PAPER)}, {a('research notes', NOTES)}, {a('data tables', SHEET)} and {a('fact-check log', FACTLOG)} "
+     f"in the {a('nfl blitz analysis', FOLDER)} folder.</i></p>",
+     "<p><b>Severity.</b> <b>Major</b>: could change a headline conclusion or how it should be worded. <b>Moderate</b>: changes the size or certainty of a result, not its direction. "
+     "<b>Minor</b>: affects a small number of plays or a secondary table.</p>"]
+
+H.append("<h2>The five that matter most</h2><ol>"
+         "<li><b>Run plays are not charted for blitzes (partly addressed).</b> The main results describe blitzes against pass plays. The break-even test shows the third-down conclusions hold over all plays, and the Big Data Bowl 2020 check measures how often defenses blitz runs; whether blitzing costs the defense on early-down runs is still unresolved (section 4).</li>"
+         "<li><b>Blitz calls are not random.</b> A positive blitz edge can mean defenses blitz too little, or that they blitz when they see something favorable before the snap. The controls rule out team, quarterback and same-game explanations, not play-by-play reads (section 3).</li>"
+         "<li><b>Two charting sources with different definitions (mostly resolved).</b> Next Gen Stats (2016-2021) counts more blitzes than FTN (2022-2026). Translating Next Gen Stats counts onto FTN's definition puts all eleven seasons on one footing: the edge is +0.031 on one definition vs +0.028 as charted. What remains is the translation's own assumption and the imprecision of recent-season estimates (section 1).</li>"
+         "<li><b>Many splits, small effects.</b> The headline edge is 0.024 EPA per dropback; with dozens of situation-by-look cells, some significant results are expected by chance (section 3).</li>"
+         "<li><b>The same author wrote the analysis and the checks.</b> The fact-check code is independent of the analysis code but not of its author's understanding of the data (section 6).</li></ol>")
+
+# ---------------- 1. data
+H.append("<h2>1. Data sources and coverage</h2>")
+rows = [
+    ["Blitz definition is a count (5+ rushers)", "Moderate", "Every blitz rate and edge",
+     "PFF counts by who rushes (a linebacker in a four-man rush is a blitz), so its league rate runs near 33% vs about 27% here.",
+     "Count definition used throughout; rush types (simulated pressure) reported separately. Who-rushes check (paper Section 3.8): on 2022-2025, counting four-man rushes with a linebacker or DB as blitzes raises the rate from 24.8% to 29.9% and the edge from +0.017 to +0.027. The conclusion does not depend on the definition.",
+     "Who-rushes results exist only for 2022-2025 (FTN blitzer counts)."],
+    ["Two charting eras (mostly resolved)", "Moderate", "Any result pooled across 2016-2026; trends across 2021-2022",
+     "2022 plays charted by both: 86.9% agreement; NGS 26.9% blitzes vs FTN 20.2%; edge +0.024 (NGS) vs +0.010 (FTN).",
+     "Translated Next Gen Stats counts onto FTN's definition (paper Sections 1.5 and 3.7; harmonize_definitions.py). On one definition the 2016-2026 edge is +0.031 (95% CI +0.014 to +0.048); blitz rates held near 21% through 2022, so the 2021-2022 drop was a change of charting source, not of defenses. The edge after 2022 (+0.021) is smaller than before (+0.051), but the change is not statistically significant (p 0.15).",
+     "Whether defenses have adjusted since 2022 cannot be shown or ruled out with the data so far."],
+    ["Translation assumes the 2022 mapping holds for 2016-2021", "Moderate", "All 2016-2021 rates and edges on one definition",
+     "Each Next Gen Stats rusher count is replaced by the share FTN called a blitz in 2022 (5 rushers: 60%; 4 rushers: 3.5%). The mapping is stable within 2022 (by down and by half-season, translated rates within 1.2 points of FTN), but cannot be checked before 2022, when FTN did not chart.",
+     "Stability tab in the sheet; edges run with regression calibration so uncertain plays count partially.", "If Next Gen Stats tracking or FTN charting practice drifted, earlier translated rates would be off; no overlap season exists to test it."],
+    ["Recent-season situational estimates are imprecise", "Moderate", "Situation-level conclusions for 2022-2026",
+     "On FTN's count in 2022-2025 alone, 3rd & 10+ has an edge of +0.005 (p 0.92) and 1st down +0.020 (p 0.20). The pooled 3rd & 10+ result (+0.079 same offense, same game, p 0.024) rests mostly on 2016-2021.",
+     "Pooled across all seasons on one definition; the paper says the recent seasons neither show nor rule out a change.", "A few more seasons of FTN charting are needed to tell whether third-and-long blitzing still pays."],
+    ["Blitzes charted only on dropbacks", "Major", "All early-down conclusions; any all-plays claim",
+     "FTN records 0 rushers and 0 blitzers on essentially every designed run (all 13,714 in 2025); NGS leaves the count blank on over 99% of runs.",
+     "Break-even test; Big Data Bowl 2020 snapshot check (section 4).", "No direct measure of blitzes on runs."],
+    ["Sack plays missing labels before 2023", "Moderate", "Pressure rates, coverage tables, time to throw (2016-2022)",
+     "NGS participation leaves pressure, coverage and time to throw blank on sacks.",
+     "Sacks counted as pressures (FTN marks all 4,178 sacks in 2023-2025 as pressures); coverage tables use 2023-2025 only; time to throw excludes sacks.", "Coverage results rest on three seasons."],
+    ["Partial 2026 season", "Minor", "2026 rows; anything pooled through 2026",
+     "Data runs through November 26, 2026 (Weeks 1-11 plus four Week 12 games). No 2026 participation data, so personnel, formation, pressure and coverage end in 2025.",
+     "Date range stated precisely; fact-check filters 2026 to the same games.", "2026 numbers will move as games and charting corrections arrive."],
+    ["Charting error in the sources", "Moderate", "All blitz counts",
+     "FTN is charted by hand, NGS from tracking; our counts match FTN's published 2024 team rates within 0.4 points and 2023 within 1.4.",
+     "Validation tab in the sheet.", "No play-level audit of FTN against film."],
+    ["Simulated pressure exists only in FTN", "Minor", "Rush-type tables",
+     "Requires FTN's blitzer count (2022-2025); plays with a missing blitzer count are a separate category.", "Rush-type tables limited to 2022-2025.", "No pre-2022 rush types."],
+    ["Personnel and formation coding", "Minor", "Personnel and formation tables",
+     "Fullbacks counted as backs (a collaborator's version that missed this got different two-back results). Formation comes from NGS labels before 2022 and FTN quarterback location after; empty backfield is coded differently in each.",
+     "Coding documented; independent re-check matches.", "Era differences in formation coding not quantified."],
+    ["Play-by-play can be revised", "Minor", "EPA-based numbers",
+     "nflverse rebuilds play-by-play when its EPA model changes.", "Fact-check notebook notes that EPA numbers could move slightly; counts and rates should not.", "Pin a data snapshot for the final version."],
+]
+H.append(table(HDR, rows))
+
+# ---------------- 2. outcomes
+H.append("<h2>2. How outcomes are measured</h2>")
+rows = [
+    ["EPA is a model", "Moderate", "Every edge in EPA",
+     "Expected points come from the nflverse model; they do not adjust for opponent strength and value sacks and incompletions by field position.",
+     "Success rate, first-down rate, sacks and explosives reported alongside.", "No check with an alternative expected-points model."],
+    ["Average EPA ignores risk", "Moderate", "Late-game and close-score advice",
+     "A blitz widens outcomes (sacks 5.6% to 8.1%, 20+ yard plays 7.8% to 9.4%); average EPA treats a gamble and a sure thing alike.",
+     "Trade-off table in the paper.", "Win probability as the payoff in late or close games not done yet."],
+    ["Success rate and EPA can disagree", "Moderate", "Third-and-long conclusions",
+     "On 3rd & 10+, comparing plays at the same distance and field position in the same game, the blitz does not change the conversion rate (+0.1 points, p 0.94); its value comes from 3.3 points more sacks.",
+     "Noted; the paper should report conversion and EPA side by side for 3rd down.", "Not yet written into the paper."],
+]
+H.append(table(HDR, rows))
+
+# ---------------- 3. inference
+H.append("<h2>3. Cause and effect, and statistics</h2>")
+rows = [
+    ["Defenses choose when to blitz", "Major", "Interpreting the edge as 'blitz more'",
+     "Defenses blitz mobile quarterbacks 3.7 points more than quick-release pocket passers in the same situation, so selection exists.",
+     "Controls for situation cells, offense- and defense-season, quarterback-season, and same offense in the same game: the edge stays +0.028.",
+     "Selection on what the defense sees before each snap (protection, alignment, a tell) cannot be removed with this data. A predictability model and propensity weighting are planned."],
+    ["A positive edge does not mean more blitzing would keep paying", "Major", "Policy advice",
+     "In equilibrium the offense adjusts: more blitzing invites more blitz-beaters.", "Paper frames results as near-equilibrium with a small gap.",
+     "Out-of-sample test (pick situations on 2016-2023, check 2024-2026) not done."],
+    ["The offense's play is not fixed", "Moderate", "Break-even test; run/pass comparisons",
+     "Quarterbacks change plays at the line after seeing the defense, so play type partly depends on the defense's look.", "Assumption stated.", "Size unknown."],
+    ["Many comparisons", "Moderate", "Situation-by-look cells",
+     "Dozens of cells; about 1 in 20 will look significant at 5% by chance.", "Main hypotheses stated in the theory section; shrinkage for team cells.",
+     "Formal multiple-testing correction not applied yet."],
+    ["Team-level results are noisy", "Moderate", "Team tables and any team-specific claim",
+     "Single-season team edges have standard errors of 0.09-0.15 EPA; shrinking toward the league value pulls them all the way back in 44 of 77 cells.",
+     "Shrinkage reported; team claims avoided.", "Pooling by defensive coordinator not done."],
+    ["Dropbacks include scrambles, sacks and penalty plays", "Minor", "Sample definition",
+     "These are part of the pass-play payoff, but definitions differ from some published rates.", "Stated in the sheet's About tab.", "None."],
+]
+H.append(table(HDR, rows))
+
+# ---------------- 4. runs
+H.append("<h2>4. The run-play gap in detail</h2>")
+H.append("<p>Everything tried so far to measure blitzes against the run, and what each can and cannot show.</p>")
+rows = [
+    ["Break-even test", "Moderate", "Whether conclusions hold over all plays",
+     "Blitzing would have to cost 0.60-0.72 EPA on every run to cancel the 3rd & 5+ edge (implausible), but only 0.027 on 1st down (plausible).",
+     "Third-down conclusions stated for all plays; early downs for passes.", "Assumes the blitz rate is the same on runs and passes."],
+    ["Big Data Bowl 2025 tracking (full plays)", "Major", "A direct run-blitz measure",
+     "The Kaggle download now returns only a note that the dataset was removed at the host's request.",
+     "Detection notebook built and tested on simulated data; its approach informed by exploratory checks on one public game; an access-request email to the NFL drafted.", "No data unless the NFL grants access."],
+    ["Big Data Bowl 2020 (one frame at the handoff, 31,007 runs, 2017-2019)", "Major", "Run-blitz rate and payoff",
+     "Flag: a linebacker or defensive back at least 1 yard into the backfield at the handoff. Flags 19.5% of early-down runs vs a 26% pass blitz rate in the same seasons; team rates correlate 0.39 with pass blitz rates.",
+     "Used only as rough support for similar blitz rates on runs and passes.",
+     "The flag partly records the play's result (an unblocked defender in the backfield), so outcome comparisons overstate the value of blitzing."],
+    ["What the 2020 data says about outcomes (upper bound)", "Major", "Whether blitzing pays against the run",
+     "Flagged runs: success 36.3% vs 39.4%; with controls 2.0 points lower success (p 0.006) and 0.031 lower EPA (p 0.013); on 1st down +0.019 EPA, not significant. Flagged early-down runs were stuffed more often (26.1% vs 17.9%) but also went for 10+ yards more often (12.6% vs 10.3%) and 20+ more often (3.5% vs 2.3%).",
+     "Treated as the most blitzing could plausibly be worth on runs, because both kinds of flag error favor the blitz.",
+     "Cannot rule out that blitzing costs the defense on early-down runs, which is what the first-down conclusion needs."],
+    ["Blitz tendency as a stand-in (public data)", "Major", "An alternative without tracking",
+     "A defense's situational blitz rate on passes predicts only a third of its actual calls and implies a pass-play effect of 0.35 EPA vs 0.016 measured directly.",
+     "Rejected: fails its own validation.", "None."],
+    ["Movement after the snap is a reaction", "Major", "Any tracking-based run-blitz rule",
+     "On the one public full-tracking game (KC at NE, 2017), linebackers on runs moved toward the line within 0.3 s as fast as blitzers.",
+     "Detection notebook uses only alignment, pre-snap movement and the first 0.1 s.", "Pre-snap signals separated blitzes only moderately in that game (10 blitzes)."],
+]
+H.append(table(HDR, rows))
+
+# ---------------- 5. specific analyses
+H.append("<h2>5. Specific analyses</h2>")
+rows = [
+    ["Quarterback archetype cut-offs", "Moderate", "Section 4 of the paper",
+     "Mobile = top 30% of mobility; quick release = below the median time to throw (2.78 s); 150+ dropbacks. Different cut-offs would move some quarterbacks between groups.",
+     "Labels spot-checked against well-known quarterbacks; last-season labels give the same ordering.", "No sensitivity table for other cut-offs."],
+    ["Time to throw is affected by blitzing", "Moderate", "Archetype labels",
+     "A quarterback blitzed often throws faster, which can move him toward 'quick release'.", "Previous-season labels reported alongside.", "None."],
+    ["Small archetype group", "Minor", "Mobile, quick-release results", "35 quarterback-seasons.", "Flagged in the paper.", "None."],
+    ["Quarterback sneaks counted as designed runs", "Minor", "Mobility measure",
+     "Play-by-play has no sneak flag; sneak-heavy quarterbacks look slightly more mobile.", "Stated in the paper.", "Could exclude short-yardage quarterback runs."],
+    ["Season definitions differ", "Minor", "Archetype inputs",
+     "Mobility uses regular season and playoffs; Next Gen Stats time to throw is regular season only; 2026 uses Weeks 1-11.", "Stated in the paper.", "None."],
+    ["Joint model is linear with few interactions", "Moderate", "Section 3.5 of the paper",
+     "Formation, personnel and package effects are added, not combined; heavy personnel's change (-0.072) is just short of significance (p 0.053).", "Reported with standard errors.", "No richer model tested."],
+    ["Equilibrium test is cross-team only", "Moderate", "Equilibrium section of the notes",
+     "Correlation between team blitz rate and blitz edge (+0.18 on 3rd & 10+) is a weak test.", "Reported as weak.", "Predictability and serial-correlation tests planned."],
+]
+H.append(table(HDR, rows))
+
+# ---------------- 6. verification
+H.append("<h2>6. How far the checking goes</h2>")
+rows = [
+    ["Same author for analysis and checks", "Major", "Confidence in every number",
+     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 580 paper numbers and 50 quarterback labels with separate code (630 of 630 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
+     "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (27.1% blitz rate, +0.024 edge) with their own code."],
+    ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
+     "Some sources were read from search-result text rather than opened; one (Burke 2008) could not be opened.", "Status of each source in the fact-check log.", "Open the 'Indexed' sources directly."],
+    ["Simulated-data testing", "Moderate", "Run-blitz detection notebook",
+     "Tested end to end on simulated data built to the dataset's format; real data will be noisier.", "Built-in checks (pass-play accuracy, play action, run vs pass rates, validation of the payoff estimate on passes).", "Not run on real full-play data."],
+]
+H.append(table(HDR, rows).replace("&lt;a href=&#x27;", "<a href='").replace("&#x27;&gt;", "'>").replace("&lt;/a&gt;", "</a>"))
+
+# ---------------- 7. errors found
+H.append("<h2>7. Errors found and fixed so far</h2><ul>"
+         "<li>Five prose claims in the first research notes were wrong or overstated, plus corrections to published-source details (16 items in all); each is listed in the fact-check log.</li>"
+         "<li>2022 pressure rates excluded sacks because the NGS file leaves pressure blank on sacks; fixed by counting sacks as pressures.</li>"
+         "<li>Coverage tables included 2022, where coverage is blank on sacks; restricted to 2023-2025.</li>"
+         "<li>A cross-team correlation was reported as +0.19; the correct value is +0.18. The wrong copy was replaced.</li>"
+         "<li>Several citations had wrong titles or authors (Bundrick, Jordan-Melouk-Perry, Michels-Bajons-Fischer, Seth); corrected.</li>"
+         "<li>The docs said data ran 'through Week 12 of 2026'; it runs through November 26 (one Week 12 game was not yet charted). Wording fixed; no numbers changed.</li>"
+         "<li>The paper said time to throw excluded sacks, but 2-3% of 2023-2025 sacks were included; now excluded explicitly, printed values unchanged.</li>"
+         "<li>A collaborator's analysis miscounted fullbacks in personnel and mislabeled its 2025 season as partial; documented in the collaboration notes.</li></ul>")
+
+# ---------------- 8. data use
+H.append("<h2>8. Data use and attribution</h2><ul>"
+         "<li>nflverse play-by-play, participation, FTN charting and Next Gen Stats data carry their own license and attribution terms (linked in the paper's sources); credit FTN and nflverse in anything published.</li>"
+         "<li>Big Data Bowl 2020 data was downloaded under that Kaggle competition's rules; check those rules on data use before publishing results that rely on it.</li>"
+         "<li>Big Data Bowl 2025 data has been withdrawn by the NFL. Copies re-uploaded by other users should not be used for work shared with NFL teams.</li></ul>")
+
+# ---------------- 9. priorities
+H.append("<h2>9. What would close the biggest gaps</h2><ol>"
+         "<li>Chart a random sample of about 600 early-down runs from 2025 All-22 film, plus about 150 passes to check the charting against FTN.</li>"
+         "<li>Model blitz predictability and test whether surprise blitzes beat predictable ones; add propensity weighting.</li>"
+         "<li>Out-of-sample check: choose under-blitzed situations on 2016-2023, test on 2024-2026.</li>"
+         "<li>Win probability as the payoff for late and close games.</li>"
+         "<li>Correct for multiple comparisons on the situation-by-look tables.</li>"
+         "<li>Have someone outside the project rebuild the two headline numbers from the raw files.</li></ol>")
+
+open(f"{_OUT}/limitations.html", "w").write("<html><head><meta charset='utf-8'></head><body style='font-family:Arial;font-size:11pt'>" + "\n".join(H) + "</body></html>")
+print("ok")

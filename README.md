@@ -1,0 +1,111 @@
+# NFL blitz analysis
+
+A game-theory study of when NFL defenses blitz and whether it pays, by down and distance, offensive personnel, formation and quarterback type.
+
+On every dropback a defensive coordinator chooses between a blitz (five or more pass rushers) and a standard rush (four or fewer, with seven or more in coverage), without knowing the offense's call. If both sides play optimally, game theory predicts the defense mixes its calls so that blitzing and not blitzing give up the same expected points in each situation. This repository tests that prediction on 220,088 NFL dropbacks from 2016 through November 26, 2026, and contains every script behind the paper's numbers, plus an independent fact-checker that recomputes them from the raw data.
+
+Author: Devin Sidhu. Status: working paper draft, November 2026.
+
+## Main findings
+
+All figures are for 2016 through November 26, 2026, regular season and playoffs, unless noted. "Blitz edge" means EPA allowed without a blitz minus EPA allowed with one, so a positive edge favors blitzing.
+
+- **Defenses blitz a little less than equilibrium play would suggest.** Defenses blitzed on 27.1% of dropbacks. Blitzes gave up 0.024 fewer expected points per dropback (95% CI 0.011 to 0.037). The edge is small and concentrated on first down and on third down with 10 or more yards to go, where it holds after controls for offense, defense, field position, score and quarter.
+- **The offensive look matters.** Blitzing worked best against an under-center quarterback (+0.047 EPA per play) and against play action (+0.043), and worst against screens (−0.059).
+- **How pressure is disguised matters as much as how many rush.** In 2022–2025, simulated pressures (four-man rushes that include a linebacker or defensive back) allowed −0.021 EPA per dropback, against +0.031 for standard four-man rushes and +0.029 for five-man blitzes. They matched the five-man blitz's pressure rate.
+- **Blitzes widen the range of outcomes.** Pressure rises from 28.8% to 40.1% of dropbacks and sacks from 5.6% to 8.1%, but plays of 20+ yards also rise, from 7.8% to 9.4%.
+- **Quarterbacks.** In the same situation, defenses blitz mobile quarterbacks who extend plays 3.7 percentage points more often than quick-release pocket passers. The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game (+0.028).
+- **One blitz definition across all eleven seasons.** Rusher counts come from NFL Next Gen Stats for 2016–2021 and FTN Data for 2022–2026, and the two disagree on 13% of the 2022 plays both charted. Translating Next Gen Stats counts onto FTN's definition gives an edge of +0.031 (95% CI +0.014 to +0.048). On that definition, blitz rates were about 21% from 2016 through 2022, then rose to 31.1% in 2026. The edge after 2022 is smaller (+0.021 vs +0.051), but the change is not statistically significant. Counting four-man rushes with a linebacker or DB as blitzes, as PFF does, leaves the edge positive (+0.027 in 2022–2025).
+- **Run plays.** Public charting records blitzes only on dropbacks. A break-even test shows the third-down conclusions hold over all plays. A Big Data Bowl 2020 check flags about 19.5% of early-down runs as blitzed. Whether blitzing costs the defense on early-down runs is still unresolved.
+
+## Repository layout
+
+| Path | What it does |
+|---|---|
+| `download_data.py` | Downloads the public nflverse files into `data/` (about 260 MB). |
+| `scripts/config.py` | Paths and settings. Every one can be overridden with an environment variable (below). |
+| **Pipeline** | |
+| `scripts/build_dataset.py` | Builds the dropback-level dataset `data/dropbacks_2016_2026.parquet`: play-by-play joined to rusher counts (NGS 2016–2021, FTN 2022–2026), personnel, formation, pressure and coverage. |
+| `scripts/analyze_blitz.py` | League, situation, team and pre-snap-look tables. Fixed-effects regressions, team shrinkage, the 2022 NGS-vs-FTN bridge. |
+| `scripts/section_tables.py` | Paper tables by formation, personnel, defensive package and rush type, plus the joint model. |
+| `scripts/qb_archetypes.py` | Quarterback-season profiles (mobility, Next Gen Stats time to throw), archetypes, who gets blitzed, and the edge with quarterback controls. |
+| `scripts/harmonize_definitions.py` | Translates Next Gen Stats counts onto FTN's definition. Produces the translation table, stability checks, eras, season trend, situations and the who-rushes check. |
+| `scripts/tendency_design.py` | An instrument based on blitz tendency, kept for the record. It fails its own validation and is not used in the paper. |
+| **Checks** | |
+| `scripts/verify_independent.py` | Recomputes the research-notes tables from the raw files with separate code (217 checks). |
+| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (630 checks). |
+| `scripts/make_notebook.py` | Packages the fact-checker as a self-contained notebook. |
+| **Reports** | |
+| `scripts/make_paper_html.py` | Writes the paper draft and the registry of every number in it (`out/paper_claims.csv`). |
+| `scripts/make_doc_html.py`, `make_factcheck_html.py`, `make_limitations_html.py` | The research notes, the fact-check log and the limitations document. |
+| `scripts/export_workbook.py` | All tables in one Excel workbook. |
+| **Run plays** (`run_blitz/`) | |
+| `bdb2020_snapshot_blitz.py` | Big Data Bowl 2020 (one frame at the handoff, 2017–2019 runs). Flags off-ball linebackers and DBs already in the backfield. |
+| `bdb2020_run_blitz_outcomes.py` | Joins those flags to play-by-play outcomes. Read the results as an upper bound, because the flag partly records the result. |
+| `bdb2025_run_blitz.py` | Run-blitz detector for Big Data Bowl 2025 full tracking. It trains on pass plays, using PFF's `wasInitialPassRusher` labels, from alignment, pre-snap movement and the first 0.1 s after the snap, then applies the model to runs. |
+| `make_fake_bdb.py` | Synthetic Big Data Bowl 2025 files with planted blitzes, for testing the detector without the real data. |
+| `notebooks/` | The paper fact-check notebook (runs on Colab: Runtime, Run all) and the Big Data Bowl 2025 detector notebook. |
+
+## Reproducing the results
+
+Tested with Python 3.13 and the package versions in `requirements.txt`.
+
+```bash
+pip install -r requirements.txt
+python download_data.py                     # nflverse files into data/
+
+python scripts/build_dataset.py             # data/dropbacks_2016_2026.parquet
+python scripts/analyze_blitz.py             # out/*.csv
+python scripts/section_tables.py            # out/paper/*.csv
+python scripts/qb_archetypes.py             # out/qb/*.csv
+python scripts/harmonize_definitions.py     # out/definitions/*.csv
+python scripts/verify_independent.py        # prints FAILED CHECKS: none
+
+python scripts/make_paper_html.py           # out/paper_draft.html, out/paper_claims.csv
+(cd out && python ../scripts/factcheck_paper.py paper_claims.csv paper_claims_qb_examples.csv)
+python scripts/export_workbook.py           # out/nfl_blitz_data_tables_v4.xlsx
+```
+
+Run `factcheck_paper.py` with `NFL_DATA` pointing at the data folder (for example `NFL_DATA=../data`), or it downloads its own copy. It writes `factcheck_report.csv` and prints how many of the paper's numbers match.
+
+**Settings** (environment variables):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NFL_DATA` | `data/` | nflverse files and the built dataset |
+| `NFL_OUT` | `out/` | All generated tables and documents |
+| `NFL_LAST_GAME_DATE` | `2026-11-26` | Last 2026 game included. The published numbers use games through this date. Set it to an empty string to use every game in the files. |
+| `BDB2020_DIR` | `data/bdb2020/` | Folder holding the Big Data Bowl 2020 `train.csv` |
+| `BDB_DIR` | | Folder holding the Big Data Bowl 2025 files, for `bdb2025_run_blitz.py` |
+
+nflverse rebuilds play-by-play when its EPA model changes. After such a rebuild, counts and blitz rates should not change, but EPA-based numbers can move slightly.
+
+## Definitions
+
+- **Blitz:** five or more pass rushers. This matches FTN's published team blitz rates (within 0.4 points for every team FTN listed for 2024).
+- **Sample:** every quarterback dropback, including sacks, scrambles and accepted-penalty plays, with valid EPA and a pass-rusher count.
+- **Rush types (2022–2025):** drop eight (three or fewer rushers), simulated pressure (four rushers including a linebacker or DB), standard four, five-man, and six or more.
+- **Controls:** the cell is situation × field position × score × quarter, plus yards to go. Fixed effects are offense-season and defense-season, or same offense in the same game. Standard errors are clustered by game.
+- **One definition:** each Next Gen Stats rusher count is replaced by the share of 2022 plays with that count that FTN called a blitz (five rushers: 60%; four: 3.5%), and that probability enters the regressions in place of the 0/1 blitz indicator.
+
+## Fact-checking
+
+Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run matched 630 of 630 at printed precision; the largest unrounded difference was about 1e-9. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
+
+## Main limitations
+
+- Blitzes are charted only on dropbacks, so the early-down conclusions apply to passes. The run-play evidence (`run_blitz/`) is suggestive, not decisive.
+- Blitz calls are not random. The controls rule out team, quarterback and same-game explanations, but not play-by-play reads.
+- The translation to one definition assumes the 2022 mapping between Next Gen Stats and FTN held for 2016–2021. It cannot be checked before 2022.
+- Recent-season situational estimates are imprecise. The pooled third-and-long result rests mostly on 2016–2021.
+- Many situation-by-look splits are reported, so some significant results are expected by chance.
+
+## Data sources and attribution
+
+Data files are not included in this repository. `download_data.py` fetches them from the [nflverse data releases](https://github.com/nflverse/nflverse-data/releases).
+
+- **Play-by-play:** nflfastR via nflverse.
+- **FTN charting** (pass rushers, blitzers, box count, play action, screens, 2022–2026): FTN Data via nflverse, under CC-BY-SA 4.0. Credit "FTN Data via nflverse". See the [FTN charting data dictionary](https://nflreadr.nflverse.com/articles/dictionary_ftn_charting.html).
+- **Participation** (personnel, formation, pressure, coverage, Next Gen Stats rusher counts): credit "NFL NextGenStats via nflverse" for 2016–2022 and "FTN Data via nflverse" for 2023 onward. See [load_participation](https://nflreadr.nflverse.com/reference/load_participation.html).
+- **Next Gen Stats passing** (time to throw): NFL Next Gen Stats via nflverse. See the [data dictionary](https://nflreadr.nflverse.com/articles/dictionary_nextgen_stats.html).
+- **Big Data Bowl 2020 and 2025:** Kaggle competition data, used under each competition's rules. It is not redistributed here. The 2025 files are no longer downloadable from Kaggle.

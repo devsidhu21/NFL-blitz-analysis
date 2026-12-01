@@ -1,0 +1,220 @@
+"""Generate the 'nfl blitz fact-check log' HTML (claims, sources, verification status)."""
+from config import DATA as _DATA, OUT as _OUT, BDB2020 as _BDB2020, LAST_GAME_DATE_2026  # noqa: E402
+import html
+import sys
+
+SHEET_URL = sys.argv[1]
+NOTEBOOK_URL = sys.argv[2] if len(sys.argv) > 2 else "#"
+FOLDER_URL = "https://drive.google.com/drive/folders/1zdfazSlFIFJuynVBgDBMYPQ3sct4Fwhk"
+OUT = f"{_OUT}/factcheck_log.html"
+
+
+def a(t, u):
+    return f"<a href='{u}'>{html.escape(t)}</a>"
+
+
+def table(headers, rows):
+    h = "<table border='1' cellpadding='3' style='border-collapse:collapse;font-size:9pt'><tr>"
+    h += "".join(f"<th style='background:#f3f3f3'>{html.escape(c)}</th>" for c in headers) + "</tr>"
+    for r in rows:
+        h += "<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>"
+    return h + "</table>"
+
+
+E = html.escape
+H = ["<h1>nfl blitz fact-check log</h1>",
+     "<p><i>Companion to the nfl blitz research doc, the nfl blitz paper draft and the nfl blitz data tables sheet in the "
+     f"{a('nfl blitz analysis', FOLDER_URL)} folder. Checked November 28, 2026. Use it to check any number or claim yourself: "
+     "every row gives the link and what to look for.</i></p>"]
+
+H.append("<h2>How to fact-check everything yourself (fastest path)</h2><ol>"
+         f"<li><b>Every number in the paper draft (about 10 minutes, no setup).</b> Open the {a('nfl blitz paper fact-check notebook', NOTEBOOK_URL)} (it opens in Google Colab; sign in with your Google account) and choose Runtime, then Run all. "
+         "It downloads the raw public data, rebuilds the data set with code written separately from the analysis, recomputes all 580 numbers in the paper plus the 50 quarterback-season labels in Section 4.2, and marks each PASS or FAIL. "
+         "Last run November 30, 2026: 630 of 630 PASS, with the largest unrounded difference 0.0000000014. A lookup cell lets you pull up any single number.</li>"
+         "<li><b>Outside sources (about 30 minutes).</b> Work down the Published statistics and Academic citations tables below. Each row gives the link, the exact claim, and what was found. Start with the figures the paper quotes as numbers: Opta (42.7% vs 31.5%), NFL Next Gen Stats chip blocks (26.8% vs 21.3%), FTN team blitz rates, and ESPN's 2.36-second time to throw.</li>"
+         "<li><b>Comparisons with other people's data.</b> The notebook also prints FTN's published 2023 and 2024 team blitz rates next to ours (all eight teams within 0.4 points in 2024; within 1.4 in 2023) and checks the Next Gen Stats time-to-throw input against ESPN.</li>"
+         "<li><b>Research notes and data sheet.</b> verify_independent.py (in the folder) recomputes 217 values in the research notes from the raw files: 217 of 217 matched on November 28, 2026. It needs the analysis tables, so run build_dataset.py and analyze_blitz.py first.</li>"
+         "<li><b>Judgment calls (not checkable by code).</b> Decide whether you agree with: a blitz = 5+ rushers (PFF counts by who rushes instead); Next Gen Stats counts for 2016-2021 and FTN for 2022-2026; sacks counted as pressures where the pressure field is blank; the quarterback archetype cut-offs (top 30% mobility, median time to throw, 150 dropbacks); and the situation controls in the regressions.</li></ol>"
+         "<p>One limit to keep in mind: the analysis and the checking code were both written by Claude. The check catches coding and data-handling errors, not a misunderstanding shared by both, which is what steps 2 and 5 are for. "
+         "For a fully independent check, ask someone else to rebuild two headline numbers (the 27.1% blitz rate and the +0.024 edge) from the raw files with their own code, using the file list and filters in the notebook.</p>")
+
+H.append("<h2>Summary</h2><ul>"
+         "<li><b>Data numbers:</b> a second script, written separately from the analysis (verify_independent.py), re-read the raw nflverse files and recomputed 217 values quoted in the docs, across all 11 seasons. All 217 matched. Prose claims that were not table values were measured directly; in the earlier 5-season version five of them were wrong or overstated, and they were corrected (list below).</li>"
+         "<li><b>Published statistics:</b> 24 articles and data pages re-opened. 19 matched as written. Five needed corrections: one wrong season, two descriptions that went beyond what the source says, one missing season label, and one inference of ours that read as the source's claim.</li>"
+         "<li><b>Academic citations:</b> 14 checked. Eight had incomplete or wrong bibliographic details (author names, titles, journal or pages), now fixed. The findings attributed to each paper matched. One source (Burke 2008) could not be opened because the archive site did not respond; its details come from a Cornell course blog that cites it.</li>"
+         "<li><b>Replication:</b> an independent analysis in your Drive (groundwork_report.md, folder \"NFL Blitz Game Theory Research\") reproduced the main league-wide numbers to within about 0.01 EPA per play. It differs on two-back personnel; the collaboration notes doc explains why (fullbacks).</li>"
+         "<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks and Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, is recomputed by factcheck_paper.py from the raw files: 630 of 630 matched exactly at printed precision, including regression standard errors and p-values.</li>"
+         "<li><b>Files:</b> earlier versions were moved to Drive trash after being superseded, or renamed \"ok to delete\" where Drive did not allow it. Use the files in the folder.</li></ul>")
+
+H.append("<h2>What changed in this version (one blitz definition, November 30, 2026)</h2>")
+dv = [
+    ("New: one definition across all eleven seasons", "2016-2021 used Next Gen Stats counts and 2022-2026 FTN counts, which disagree on 13% of 2022 plays.",
+     "Next Gen Stats counts translated into the share FTN called a blitz on the 21,107 plays of 2022 both charted (stable by down and by half-season). On one definition: edge +0.031 (95% CI +0.014 to +0.048) over 2016-2026; blitz rates about 21% through 2022, then 25-27% in 2023-2025 and 31% in 2026. Paper Sections 1.5 and 3.7.",
+     "harmonize_definitions.py; notebook def.* keys"),
+    ("New: who-rushes check", "Only the count definition was tested.", "2022-2025, counting four-man rushes with a linebacker or DB as blitzes: edge +0.027 vs +0.017 on the count definition. Conclusion unchanged. Paper Section 3.8.", "Notebook def.who keys"),
+    ("Abstract: where the edge is concentrated (correction)", "\"First down and third down with five or more yards to go.\"",
+     "\"First down and third down with ten or more yards to go.\" On one definition, third and 5-9 is not significant (p 0.229 same offense, same game), while first down and third and 10+ are.", "Notebook def.sit keys"),
+    ("Abstract: earlier vs later seasons (replaced)", "Era edges on mixed definitions (+0.011 FTN seasons vs +0.034 Next Gen Stats seasons).",
+     "On one definition: +0.021 (2022-2026) vs +0.051 (2016-2021); the change is not statistically significant (p 0.147). Season-by-season, edges are not lower when blitzing is higher (correlation -0.11).", "Notebook def.era and def.change keys"),
+]
+H.append(table(["Item", "Before", "Now", "Where to check"], [[E(x[0]), E(x[1]), E(x[2]), E(x[3])] for x in dv]))
+
+H.append("<h2>What changed in this version (quarterback controls, November 28, 2026)</h2>")
+qv = [
+    ("New: quarterback archetypes and controls", "Not in the paper.", "Section 4 of the paper, a quarterback section in the research notes and nine QB tabs in the data sheet. Archetypes from play-by-play mobility and Next Gen Stats time to throw; selection model; blitz edge with QB-season and same-offense-same-game fixed effects.", "qb_archetypes.py; notebook"),
+    ("Date range wording (correction)", "\"Through Week 12 of 2026.\"", "\"Through November 26, 2026\": the data has 2026 Weeks 1-11 and four Week 12 games (Nov 25-26). Denver at Pittsburgh (Nov 27) was not yet charted by FTN, and the rest of Week 12 had not been played. No numbers change.", "Notebook: 2026 game filter"),
+    ("Time to throw \"excluding sacks\" (tightened)", "Computed on all dropbacks; correct for 2016-2022, where time to throw is blank on sacks.", "Now excludes sacks explicitly. In 2023-2025, 2-3% of sacks carry a time to throw. The printed values do not change (2.59 s vs blitz, 2.76 s otherwise).", "Notebook: s10.ttt keys"),
+    ("2026 quarterback labels (made stable)", "Would have used Next Gen Stats season totals, which change every week.", "2026 labels use Weeks 1-11 only, so they will not move as games are added. Results were identical to three decimals.", "qb_archetypes.py"),
+    ("Joint-model sentence (wording)", "\"Heavy personnel subtracts 0.072.\"", "\"Heavy personnel changes it by -0.072\", so the printed number is the model term itself and can be checked directly.", "Notebook: joint_model keys"),
+]
+H.append(table(["Item", "Before", "Now", "Where to check"], [[E(x[0]), E(x[1]), E(x[2]), E(x[3])] for x in qv]))
+
+H.append("<h2>What changed in the 11-season version (2016-2026)</h2>")
+vh = [
+    ("Sample", "96,610 dropbacks, 2022 through Week 12 of 2026 (FTN charting only).", "220,088 dropbacks, 2016 through Week 12 of 2026. Rusher counts for 2016-2021 come from NFL Next Gen Stats in the nflverse participation file; public play-level rusher counts do not exist before 2016.", a("nflreadr: participation sources", "https://nflreadr.nflverse.com/reference/load_participation.html")),
+    ("Charting eras", "One source.", "Next Gen Stats (2016-2021) and FTN (2022-2026) disagree: on 2022 plays both charted, they agree on blitz vs no blitz 86.9% of the time, and NGS calls 26.9% blitzes vs FTN's 20.2%. Results are now reported by era where they differ.", "Sheet tabs: Bridge 2022 NGS vs FTN; League by situation by era"),
+    ("Headline result", "No down-and-distance bucket had a blitz edge whose 95% interval excluded zero.", "With 11 seasons, 1st & 10 (+0.027) and 3rd & 10-14 (+0.075) exclude zero, and controlled regressions show blitzes lowering EPA on 1st down (p = 0.002), 3rd & 5-9 (p = 0.048) and 3rd & 10+ (p = 0.013). The FTN era alone still shows a near-zero edge (+0.011).", "Sheet tabs: League by down &amp; distance; Regression-adjusted"),
+    ("Cross-team test, 3rd & 10+", "Correlation +0.46 between team blitz rate and blitz edge.", "+0.18 with 231 team-seasons. The earlier figure was mostly small-sample noise.", "Sheet tab: Equilibrium check"),
+    ("Empty formations", "Blitz edge -0.041 (blitzing looked worse).", "-0.004 over 11 seasons; +0.022 in 2016-2021 and -0.071 in 2022-2025. Not a stable result.", "Sheet tabs: Formation; Paper - formation by era"),
+    ("Pressure on sacks (fix)", "2022 pressure rates excluded sacks, because the Next Gen Stats participation file leaves pressure blank on sacks. This understated 2022 pressure rates.", "Sacks with no pressure label are counted as pressures. FTN marks all 4,178 sacks in 2023-2025 as pressures, so this matches the later charting.", "verify_independent.py; build_dataset.py"),
+    ("Coverage on sacks (fix)", "Coverage tables included 2022, where coverage is blank on sacks, which biases EPA by coverage upward.", "Coverage tables now use 2023-2025 only, where coverage is labeled on sacks too.", "Sheet tab: Coverage behind rush"),
+]
+H.append(table(["Item", "Before", "Now", "Where to check"], [[E(x[0]), E(x[1]), E(x[2]), x[3]] for x in vh]))
+
+H.append("<h2>Corrections made after fact-checking (5-season version)</h2>")
+corr = [
+    ("Steelers blitz rates (19.8% preseason, 37.1% regular season) were labeled 2026.", "They are 2025. The PFF article (Aug 13, 2026) states it uses 2025 preseason and regular-season data.", a("PFF", "https://www.pff.com/news/nfl-preseason-2026-do-nfl-defenses-really-show-their-hand")),
+    ("Defector article described as linking blitz rates to more under-center snaps.", "The article does not mention under-center snaps; its argument is about tighter formations and more tight ends. Description rewritten with its actual numbers.", a("Defector", "https://defector.com/blitzing-is-more-common-because-formations-are-becoming-tighter")),
+    ("SumerSports described as showing coverage rates and situational filters.", "The free page shows EPA, success rate and 3-man/4-man rush rates; situational and coverage splits are paywalled.", a("SumerSports", "https://sumersports.com/teams/defensive/?mm-view=app")),
+    ("PFF pressure-rate article had no season.", "Added: 2024 season (published June 5, 2025); Packers' blitz pressure rate 48.3%.", a("PFF", "https://www.pff.com/news/nfl-qb-pressure-teams-with-highest-pressure-rates-from-four-man-rushes-blitzes-stunts")),
+    ("PFF's higher blitz rate attributed to its definition, written as PFF's claim.", "Relabeled as our inference; PFF does not say this.", a("PFF", "https://www.pff.com/team-blitzing/")),
+    ("Validation: \"within about 0.5 points of FTN for every team checked.\"", "True for 2024 (all 8 teams within 0.4). For 2023 the gap reaches 1.4 points (Giants 47.4% vs 48.8%). Both years now stated; every comparison is on the Validation tab.", a("FTN", "https://ftnfantasy.com/?p=157159")),
+    ("Team edges: \"standard errors near 0.06 to 0.10 EPA\" on \"100 to 250 blitzes.\"", "Measured: 0.09 to 0.15 in 2025 (107 to 250 blitzes) and 0.12 to 0.21 in 2026 (66 to 243 blitzes).", "verify_independent.py"),
+    ("\"Defenses blitz least on 3rd & 15+, which is where the edge is largest.\"", "4th down has a larger edge (+0.134). Now reads: largest edge of any third-down bucket.", "Sheet tab: League by down &amp; distance"),
+    ("Simulated pressure described as rising in usage.", "FTN data shows a flat share: 6.1%, 4.0%, 5.1%, 5.1% of dropbacks in 2022-2025. Claim removed and the shares added.", "verify_independent.py; Sheet tab: Rush type by situation"),
+    ("\"Six-man pressure did better than a standard rush on 3rd and 4th down.\"", "Not on 3rd & 10+ (-0.051 vs -0.096). Now: better on 3rd & 1-9 and 4th down, worse on 2nd down and 3rd & 10+.", "Sheet tab: Rush type by situation"),
+    ("1st-down blitz result explained as \"because the extra sacks offset the extra completions.\"", "Causal wording not tested. Now states only that it fits the higher sack rate (6.7% vs 4.6% on 1st & 10).", "Sheet tab: League by down &amp; distance"),
+    ("Heavier personnel blitzed more \"because those groupings are more often under center and in short yardage.\"", "Short-yardage part not measured. Replaced with measured under-center shares: 7.7% (11), 32% (12), 52% (13), 53% (22).", "verify_independent.py"),
+    ("3rd-down curve: \"lowest on 3rd & 3-4 (about 22%).\"", "3rd & 13-15 are lower (18%, 16%, 13.5%). Now: dips to 22% on 3rd & 3-4.", "Sheet tab: 3rd down by yards to go"),
+    ("Team-shrinkage claim: \"most situations shrink all the way back.\"", "Measured and made specific: 23 of 35 season-by-situation cells.", "Sheet tab: Team x situation (EB), column Shrink weight"),
+    ("Participation data credited to FTN only.", "nflreadr documentation: before 2023 the data is NFL Next Gen Stats (credit \"NFL NextGenStats via nflverse\"); 2023 onward is FTN (credit \"FTN Data via nflverse\").", a("nflreadr", "https://nflreadr.nflverse.com/reference/load_participation.html")),
+    ("Citation details (eight papers).", "Fixed author names and titles for Bundrick, Jordan et al., Michels et al. (arXiv 2602.10784) and Seth; added journal versions, titles or pages for Biro and Walker, McGarrity and Linnen, Levitt et al., and Stilling and Critchfield.", "See Academic citations below"),
+]
+H.append(table(["What the first version said", "What the source or data shows", "Where to check"], [[E(c[0]), E(c[1]) if "<a" not in c[1] else c[1], c[2]] for c in corr]))
+
+H.append("<h2>Published statistics and articles</h2>")
+H.append("<p>Status: <b>Opened</b> = page fetched and the numbers read on it; <b>Indexed</b> = numbers read from the page text returned by web search, page not opened separately.</p>")
+arts = [
+    ("Opta Analyst, Matt Becker, Nov 11, 2026", "https://theanalyst.com/articles/nfl-blitz-rate-minnesota-vikings-brian-flores",
+     "2026 league blitz rate 33.8% (highest since 2010, 34.8%); 5+ rushers 29.1%; blitz rate 42.7% under center vs 31.5% shotgun; Vikings 75.3%, 87.5% vs under center, 67.9% with 5+ rushers; explosive rate vs blitzes 9.0%, lowest since 2005.", "Opened. All figures match."),
+    ("FTN, 2024 Blitz Rates: The Blitz is Back! (no author or date on page)", "https://ftnfantasy.com/?p=157159",
+     "Team blitz rates 2023/2024 for DET, MIN, NYG, KC, JAX, GB, NYJ, ARI; blitz counted as 5+ rushers.", "Opened. All eight teams' figures match the Validation tab."),
+    ("PFF, Nic Bodiford, June 8, 2026", "https://www.pff.com/news/fantasy-football-emerging-blitz-trends-and-scheme-rates",
+     "Blitz rate by package 2025: base 30.24%, nickel 29.63%, dime 22.56% (also 2023-2024); Vikings 63.40% in nickel.", "Opened. Figures match. The Vikings figure has no season stated in the article."),
+    ("PFF, 5 most effective blitzers from the 2025 season", "https://www.pff.com/news/nfl-5-most-effective-blitzers-from-the-2025-nfl-season",
+     "League pass blitz rate steady near 33% for several years.", "Indexed. Matches."),
+    ("PFF, Dalton Wasserman, June 5, 2025", "https://www.pff.com/news/nfl-qb-pressure-teams-with-highest-pressure-rates-from-four-man-rushes-blitzes-stunts",
+     "2024: Broncos 39.3% pressure with 4 or fewer rushers; Packers led NFL in blitz pressure rate (48.3%).", "Opened. Season added (correction)."),
+    ("PFF, Dissecting the most effective blitzing defenses from 2020", "https://pff.com/news/nfl-most-effective-blitzing-defenses-2020",
+     "2020 third-down blitz rates and EPA by team (e.g., Dolphins 47%, 49ers 51%).", "Indexed. Matches."),
+    ("PFF, team blitzing signature stats", "https://www.pff.com/team-blitzing/",
+     "An inside linebacker rushing instead of an outside linebacker counts as a blitz even in a four-man rush.", "Indexed. Matches."),
+    ("PFF, Daire Carragher, Aug 13, 2026", "https://www.pff.com/news/nfl-preseason-2026-do-nfl-defenses-really-show-their-hand",
+     "Steelers 19.8% preseason blitz rate (28th), 37.1% regular season (3rd), 2025 data.", "Opened. Season corrected to 2025."),
+    ("Sharp Football Analysis, Dan Pizzuta, Oct 22, 2021", "https://www.sharpfootballanalysis.com/?p=44407",
+     "2021 blitz rate 24.6% (TruMedia), lowest since at least 2013; Mahomes least blitzed at 12.8%.", "Opened. Matches; title, author and rate added."),
+    ("Sharp Football Analysis, Divisional Round blitz preview", "https://www.sharpfootballanalysis.com/analysis/divisional-round-blitz-mahomes-allen-stafford-brady-rodgers/",
+     "QB-level EPA vs blitz and vs four-man rushes (2021 playoffs).", "Indexed. Matches."),
+    ("Sharp Football Analysis, NFL defensive tendencies", "https://www.sharpfootballanalysis.com/stats-nfl/nfl-defensive-tendencies/?mm-view=app",
+     "Team blitz rate, light box, heavy box and sub-package rates.", "Indexed. Column names match."),
+    ("Yardbarker, NFL Defenses Are Bringing Blitzing Back (2024)", "https://www.yardbarker.com/nfl/articles/nfl_defenses_are_bringing_blitzing_back/s1_17304_41038171",
+     "First time in a decade offenses averaged negative EPA per dropback vs blitzes (TruMedia); disguise and post-snap rotation.", "Indexed. Matches."),
+    ("Sports Info Solutions, Oct 31, 2024", "https://www.sportsinfosolutions.com/2024/10/31/brian-flores-the-bogeyman",
+     "Definition of simulated pressure; Vikings pressure similar with or without blitzing.", "Indexed. Matches."),
+    ("MatchQuarters, Cody Alexander", "https://www.matchquarters.com/p/early-down-run-pressures-simulated-blitz-thresholds-saints-buccaneers-patriots",
+     "Run-blitz rates above 25% hurt efficiency; best run-blitzing defenses at 18-24%.", "Indexed. Matches."),
+    ("NFL.com Next Gen Stats, pressure in the 2023 season", "https://www.nfl.com/_amp/next-gen-stats-how-defensive-pressure-defined-the-2023-nfl-season",
+     "49ers rushed four on 89.6% of postseason pass rushes; blitzed 10.4% of dropbacks.", "Indexed. Matches."),
+    ("NFL.com Next Gen Stats, James Reber, chip blocks", "https://www.nfl.com/_amp/the-secret-weapon-nfl-offenses-are-using-to-buy-qbs-an-extra-half-second",
+     "Chip blocks on 21.3% (2023), 23.9% (2024), 26.8% (2025) of pass plays.", "Indexed. Matches."),
+    ("Chicago Sun-Times, Oct 21, 2026", "https://chicago.suntimes.com/bears/2026/10/21/bears-patriots-dennis-allen-blitzing-dominated-third-down-thursday-night-football-nfl",
+     "Bears allow 25.8% third-down conversions, second to Vikings; 9 of 17 sacks on third down.", "Indexed. Matches."),
+    ("Sports Illustrated, Michael Hanich, Nov 7, 2025", "https://www.si.com/nfl/seahawks/onsi/seahawks-news/nfl-nextgenstat-shows-how-dominant-seahawks-pass-rush-is-01k9f9tv1f07",
+     "Seahawks 19.2% blitz rate (2nd lowest), 40.1% pressure rate (2nd highest), 2025 to that date, per NGS.", "Opened. Matches; date added."),
+    ("Vikings.com Lunchbreak (2026)", "https://www.vikings.com/news/lunchbreak-blitz-rate-pounds-of-pressure-leading-nfl",
+     "Vikings 71% blitz rate early in 2026; Buccaneers second at 46%.", "Indexed. Matches."),
+    ("Defector, Arif Hasan, Oct 1, 2026", "https://defector.com/blitzing-is-more-common-because-formations-are-becoming-tighter",
+     "Tighter formations; width 28.1 yd (2016) to 21.7 (2026); Vikings 76.9% (PFF), Commanders 52.1%.", "Opened. Description corrected."),
+    ("Bruin Sports Analytics, QBs vs the blitz 2016-2024", "https://www.bruinsportsanalytics.com/post/which-quarterbacks-have-been-historically-great-against-the-blitz",
+     "Blitz defined as more than 4 rushers; QBs with 150+ blitzed dropbacks.", "Indexed. Matches."),
+    ("Wikipedia, Blitz (gridiron football)", "https://en.wikipedia.org/wiki/Blitz_(gridiron_football)",
+     "A DB blitz is usually not anticipated by blockers; linebackers stunt to break protections; receivers sight-adjust into the area a blitzer vacates. Cited in the paper draft.", "Indexed. Matches."),
+    ("Wikipedia, Zone blitz", "https://www.Wikipedia.org/wiki/Zone_blitz",
+     "A fire zone rushes 5 with three deep and three underneath defenders. Cited in the paper draft.", "Indexed. Matches."),
+    ("Wikipedia, Zone defense (Cover 0)", "https://www.Wikipedia.org/wiki/Cover_6",
+     "Cover 0 is pure man coverage with no deep defender, trading deep help for an extra rusher. Cited in the paper draft.", "Indexed. Matches."),
+    ("USA Football, Fire 3 Simulated Pressure (Barry Hoover, 2019)", "https://blogs.usafootball.com/blog/7377/fire-3-simulated-pressure",
+     "A simulated pressure brings a non-traditional rusher (LB or DB) in exchange for dropping a traditional rusher (DL). Cited in the paper draft.", "Indexed. Matches."),
+    ("USA Football, sight adjustment rules (Bill Hewitt, 2017)", "https://blogs.usafootball.com/blog/4307/follow-these-8-rules-for-quarterback-and-receiver-sight-adjustment",
+     "The receiver replaces the area the blitz comes from, and that route is automatically hot. Cited in the paper draft.", "Indexed. Matches."),
+    ("Football Nation, What Is Blitz Pickup in Football?", "https://www.footballnationusa.com/post/what-is-blitz-pickup-football",
+     "Before the snap the offense decides who the line blocks, who the back owns, and what the QB does if more rushers come than the protection can handle. Cited in the paper draft.", "Indexed. Matches."),
+    ("ESPN, Four ways Dolphins QB Tua Tagovailoa can improve in 2024", "https://global.espn.com/nfl/story/_/id/39493805/four-ways-dolphins-qb-tua-tagovailoa-improve-2024",
+     "Tagovailoa's 2.36-second average time to throw was the fastest in the NFL in 2023 (Next Gen Stats). Used to check the time-to-throw input; our data has 2.36.", "Indexed. Matches. Note: PFF's 2023 QB Annual gives Tagovailoa 2.52 seconds (fourth-lowest) because PFF measures time to throw its own way; the paper uses Next Gen Stats throughout. https://www.pff.com/news/nfl-biggest-takeaways-2023-pff-qb-annual"),
+    ("nflreadr, Next Gen Stats data dictionary", "https://nflreadr.nflverse.com/articles/dictionary_nextgen_stats.html",
+     "avg_time_to_throw = average time from snap to throw on pass attempts, sacks excluded.", "Opened. Matches the definition in paper Section 4.2."),
+    ("SumerSports team defense", "https://sumersports.com/teams/defensive/?mm-view=app",
+     "Free columns: EPA/play, success, EPA/pass, EPA/rush, 3-man and 4-man rush %.", "Opened. Description corrected."),
+]
+H.append(table(["Source", "Claim in the doc", "Status"], [[a(s, u), E(c), E(st)] for s, u, c, st in arts]))
+
+H.append("<h2>Academic citations</h2>")
+lit = [
+    ("Kovash and Levitt (2009), NBER WP 15347", "https://www.nber.org/papers/w15347", "125,000 NFL play calls (2001-2005); teams pass less than minimax implies; negative serial correlation.", "Indexed from NBER abstract and PDF."),
+    ("McGarrity and Linnen (2010), Southern Economic Journal 76(3), 791-810", "https://ideas.repec.org/a/wly/soecon/v76y2010i3p791-810.html", "2006 QB injuries, 11 teams; pass rate unchanged with backup QB.", "Opened (IDEAS abstract). Details added."),
+    ("Emara, Owens, Smith and Wilmer (2017), J. Behavioral and Experimental Economics 69, 125-132", "https://mpra.ub.uni-muenchen.de/67862/", "3,455 games 2000-2012; negative serial correlation; exploitable.", "Indexed from MPRA and RePEc."),
+    ("Chiappori, Levitt and Groseclose (2002), AER 92(4), 1138-1151", "https://econpapers.repec.org/RePEc:aea:aecrev:v:92:y:2002:i:4:p:1138-1151", "Penalty kicks; mixed-strategy test with heterogeneous players.", "Indexed from EconPapers."),
+    ("Walker and Wooders (2001), AER 91(5), 1521-1538", "https://ideas.repec.org/a/aea/aecrev/v92y2002i4p1138-1151.html", "Minimax play at Wimbledon.", "Indexed from the reference list on IDEAS (link shows the list)."),
+    ("Levitt, List and Reiley (2010), Econometrica 78(4), 1413-1434", "https://www.nber.org/papers/w15609.pdf", "Professionals did not play minimax in lab games.", "Opened (NBER working-paper version)."),
+    ("Burke (2008), Game Theory and Run/Pass Balance, Advanced NFL Stats", "http://archive.advancedfootballanalytics.com/2008/06/game-theory-and-runpass-balance.html", "Indifference condition applied to run/pass.", "Could not open (archive site did not respond). Title, author, date and URL taken from a Cornell course blog that cites it: https://blogs.cornell.edu/info2040/2019/09/25/game-theory-in-american-football-play-calling"),
+    ("Bundrick, J. (2024), Mixed Strategy and The Money Down, ATU JBAO 18(1)", "https://atu.edu/business/jbao/spring2024/01%20Bundrick.pdf", "476 third downs, Central Arkansas, 2018-2020; near equilibrium except short yardage.", "Opened. Author first name and title corrected. The PDF does not spell out the journal's full name."),
+    ("Jordan, Melouk and Perry (2009), JQAS 5(2)", "https://ideas.repec.org/a/bpj/jqsprt/v5y2009i2n2.html", "Game-theoretic play calling updated during games.", "Indexed from IDEAS and De Gruyter. Authors corrected."),
+    ("Biro and Walker (2022), JQAS 18(2), 97-112; arXiv 2103.06939", "https://arxiv.org/abs/2103.06939", "Reinforcement-learning play calling.", "Indexed. Journal version added."),
+    ("Stilling and Critchfield (2010), JEAB 93(3)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2861879", "Matching law and play selection.", "Indexed from PubMed Central."),
+    ("Michels, Bajons and Fischer (2026), arXiv 2602.10784", "https://www.arxiv.org/pdf/2602.10784", "HMM of pre-snap motion for man/zone prediction, Big Data Bowl 2025 data.", "Opened. Title and authors corrected (first version had a made-up descriptive title)."),
+    ("Seth, T. (2023), Optimal Strategy for Defensive Pressure in American Football", "https://wsb.wharton.upenn.edu/wp-content/uploads/2023/12/Seth_2023_A.pdf", "Hurries and hits move EPA little; sacks drive pressure value.", "Opened. Title and author corrected."),
+    ("NFL Big Data Bowl 2025 (Kaggle)", "https://kaggle.com/competitions/nfl-big-data-bowl-2025/overview", "Pre-snap theme; blitz prediction listed as an example topic.", "Indexed. Matches."),
+]
+H.append(table(["Citation", "What the doc says", "Status"], [[a(s, u), E(c), E(st)] for s, u, c, st in lit]))
+
+H.append("<h2>Data numbers: where to check each one</h2>")
+H.append(f"<p>All tables are in the {a('nfl blitz data tables', SHEET_URL)} sheet. Each doc section draws on the tab named below. "
+         "\"Recomputed\" means verify_independent.py got the same value from the raw files.</p>")
+data_rows = [
+    ("220,088 dropbacks 2016-2026; 27.1% blitz rate; EPA 0.019 vs blitz, 0.042 vs no blitz; edge +0.024 (CI +0.011 to +0.037)", "Season trend (sum of rows)", "Recomputed (total dropbacks, overall rates)"),
+    ("Every row of the down-and-distance table (n, blitz rate, edge, 1st-down and sack rates)", "League by down &amp; distance", "Recomputed (15 rows x 5 values)"),
+    ("Season trend 2016-2026 (blitz rate and edge by season)", "Season trend", "Recomputed (11 seasons)"),
+    ("Era split: NGS 2016-2021 vs FTN 2022-2026", "League by situation by era", "Recomputed (dropbacks per era)"),
+    ("2022 bridge: 86.9% agreement; NGS 26.9% vs FTN 20.2% blitz rate", "Bridge 2022 NGS vs FTN", "Recomputed from raw files"),
+    ("3rd down by exact yards to go", "3rd down by yards to go", "Recomputed (15 rows x 3 values)"),
+    ("Rush types 2022-2025: sim pressure -0.021 EPA, 38.6% pressure; standard 4 +0.031; 5-man +0.029", "Rush type (2022-25)", "Recomputed"),
+    ("Personnel blitz rates and edges (11, 12, 13, 21, 22), 2016-2025", "Offensive personnel", "Recomputed, fullbacks counted as backs"),
+    ("Under center 38.4%, edge +0.047; play action +0.043; screen -0.059", "Formation; Pre-snap features", "Recomputed"),
+    ("Team blitz rates and edges, 2017-2026", "Team summary by season", "Recomputed for MIN, SEA, CIN, TB, BAL in 2017, 2019, 2021, 2025, 2026"),
+    ("Paper draft: every printed number (formation, personnel class, rush type by formation, joint model, quarterback section)", "Paper - tabs; QB - tabs; Fact-check - paper numbers", "Recomputed: 580 of 580 numbers and 50 of 50 QB labels match (factcheck_paper.py / notebook)"),
+    ("Paper regressions: joint model, who gets blitzed, edge with QB controls, edge by archetype", "Paper - joint model; QB - who gets blitzed; QB - edge with QB controls; QB - edge by type in-game", "Recomputed with separate code (own fixed-effect and clustered standard-error routines): estimates, SEs and p-values match"),
+    ("One blitz definition: translation table, eras, season trend, situations, who-rushes check", "Definitions tabs", "Recomputed with separate code (own translation, fixed-effect and clustered standard-error routines): all match"),
+    ("Regression-adjusted effects in the research notes", "Regression-adjusted", "Run with fixed effects (pyfixest) on all 11 seasons; not separately recomputed"),
+    ("Cross-team correlations", "Equilibrium check", "From analyze_blitz.py; not separately recomputed"),
+    ("1st & under 10 is mostly goal-to-go", "verify_independent.py output", "Measured: 86.9%"),
+]
+H.append(table(["Claim", "Sheet tab", "Check"], [[E(c) if "&amp;" not in c else c, t, E(k)] for c, t, k in data_rows]))
+
+H.append("<h2>How to reproduce everything</h2><ol>"
+         "<li>Download the raw files (free, no account): play_by_play_YYYY.parquet (2016-2026) from https://github.com/nflverse/nflverse-data/releases/tag/pbp, ftn_charting_YYYY.parquet (2022-2026) from https://github.com/nflverse/nflverse-data/releases/tag/ftn_charting, and pbp_participation_YYYY.parquet (2016-2025) from https://github.com/nflverse/nflverse-data/releases/tag/pbp_participation.</li>"
+         "<li>For the quarterback analysis also download ngs_passing.parquet from https://github.com/nflverse/nflverse-data/releases/tag/nextgen_stats.</li>"
+         "<li>Run build_dataset.py, then analyze_blitz.py, section_tables.py, qb_archetypes.py and harmonize_definitions.py, then verify_independent.py and factcheck_paper.py (all in the Drive folder; Python 3 with pandas, pyarrow, statsmodels and pyfixest). The fact-check notebook does the last step on its own, with no other files.</li>"
+         "<li>Note that nflverse updates its files during the season, so 2026 numbers will change as weeks are added and charting is corrected. The numbers here were pulled November 28, 2026.</li></ol>")
+
+open(OUT, "w").write("<html><head><meta charset='utf-8'></head><body style='font-family:Arial;font-size:11pt'>" + "\n".join(H) + "</body></html>")
+print("ok")

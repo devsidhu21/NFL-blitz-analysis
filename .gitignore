@@ -1,0 +1,15 @@
+# Data and generated outputs are not committed: run download_data.py, then the pipeline.
+data/
+out/
+nflverse_data/
+*.parquet
+*.part
+fake_bdb/
+planted_truth.csv
+factcheck_report.csv
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.DS_Store
