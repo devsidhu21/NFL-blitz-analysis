@@ -177,7 +177,7 @@ SRC = {
     "usaf_sight": "https://blogs.usafootball.com/blog/4307/follow-these-8-rules-for-quarterback-and-receiver-sight-adjustment",
     "wiki_blitz": "https://en.wikipedia.org/wiki/Blitz_(gridiron_football)",
     "wiki_zone": "https://www.Wikipedia.org/wiki/Zone_blitz",
-    "wiki_cover0": "https://www.Wikipedia.org/wiki/Cover_6",
+    "cover0": "https://scoutingacademy.com/itp-glossary-cover-0/",
     "fn_pickup": "https://www.footballnationusa.com/post/what-is-blitz-pickup-football",
     "seth": "https://wsb.wharton.upenn.edu/wp-content/uploads/2023/12/Seth_2023_A.pdf",
     "chip": "https://www.nfl.com/_amp/the-secret-weapon-nfl-offenses-are-using-to-buy-qbs-an-extra-half-second",
@@ -195,7 +195,7 @@ SRC = {
 
 H = []
 H.append("<h1>When to Send Pressure: The Game Theory of Blitzing in the NFL by Down, Distance, Personnel, Formation and Quarterback</h1>")
-H.append("<p><i>Working draft, November 28, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, and controls for the quarterback. "
+H.append("<p><i>Working draft, December 1, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, and controls for the quarterback. "
          "Data, equilibrium tests, and the decision tool will follow. Numbers come from the "
          f"{a('nfl blitz data tables', SHEET_URL)} and are checked in the {a('nfl blitz fact-check log', FACTLOG_URL)}; see the {a('nfl blitz research', NOTES_URL)} notes for full tables. "
          "Every number in this draft is listed, with how to recompute it, in the fact-check notebook described in the log.</i></p>")
@@ -252,7 +252,7 @@ rows = [
 H.append(table(["Rush type", "Definition", "Typical purpose", "Share of dropbacks, 2022-2025"], rows))
 H.append(f"<p>A simulated pressure brings a non-traditional rusher in exchange for dropping a traditional one ({a('USA Football', SRC['usaf_sim'])}; {a('Sports Info Solutions', SRC['sis'])}). "
          f"A fire zone rushes five with three deep and three underneath defenders behind it ({a('Wikipedia: Zone blitz', SRC['wiki_zone'])}). "
-         f"Cover 0 is man coverage with no deep defender, trading deep help for an extra rusher ({a('Wikipedia: Cover 0', SRC['wiki_cover0'])}). "
+         f"Cover 0 is man coverage with no deep defender, usually behind a rush of six or more ({a('The Scouting Academy', SRC['cover0'])}). "
          "Rush types that depend on who rushes (simulated pressure) can only be identified in FTN's 2022-2025 charting.</p>")
 H.append("<h3>1.3 Offensive, defensive and quarterback looks</h3><ul>"
          "<li><b>Offensive personnel class</b>, by wide receivers on the field: spread (3 or more WR), balanced (2 WR, as in 12 or 21 personnel), heavy (0-1 WR, as in 13 or 22). Fullbacks count as backs.</li>"
@@ -538,7 +538,7 @@ H.append("<h2>Sources cited in this draft</h2><ul>")
 for lab, key in [("Opta Analyst, Matt Becker (Nov 11, 2026)", "opta"), ("FTN, 2024 Blitz Rates: The Blitz is Back!", "ftn"), ("PFF, team blitzing signature stats", "pff_def"),
                  ("Sports Info Solutions, Brian Flores The Bogeyman (Oct 31, 2024)", "sis"), ("USA Football, Fire 3 Simulated Pressure (Barry Hoover, 2019)", "usaf_sim"),
                  ("USA Football, 8 rules for sight adjustment (Bill Hewitt, 2017)", "usaf_sight"), ("Wikipedia, Blitz (gridiron football)", "wiki_blitz"), ("Wikipedia, Zone blitz", "wiki_zone"),
-                 ("Wikipedia, Zone defense (Cover 0)", "wiki_cover0"), ("Football Nation, What Is Blitz Pickup in Football?", "fn_pickup"), ("Seth (2023), expected sack model", "seth"),
+                 ("The Scouting Academy, ITP Glossary: Cover 0 (Dan Hatman, Sep 23, 2015)", "cover0"), ("Football Nation, What Is Blitz Pickup in Football?", "fn_pickup"), ("Seth (2023), expected sack model", "seth"),
                  ("NFL.com Next Gen Stats, chip blocks", "chip"), ("Sharp Football Analysis, Dan Pizzuta (Oct 22, 2021)", "sharp21"),
                  ("Kovash and Levitt (2009), NBER WP 15347", "kl"), ("Chiappori, Levitt and Groseclose (2002), AER", "clg"), ("Bundrick (2024), Mixed Strategy and The Money Down", "bundrick"),
                  ("nflreadr: participation data sources and license", "nflreadr_part"), ("nflreadr: FTN charting license", "nflreadr_ftn"),
