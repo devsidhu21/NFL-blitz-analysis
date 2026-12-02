@@ -125,8 +125,47 @@ DEFS = [
     ("Def - seasons, one definition", "definitions/season_trend_one_definition"),
     ("Def - situations, one def", "definitions/situations_one_definition"),
     ("Def - who-rushes check", "definitions/who_rushes_check_tidy"),
+    ("Off - run flag vs pass blitz", "offense/run_flag_vs_pass_blitz_by_situation_tidy"),
+    ("Off - run flag validity", "offense/run_flag_validity_tidy"),
+    ("Off - run flag by result", "offense/run_flag_by_result_tidy"),
+    ("Off - run-pass game 2017-19", "offense/game_matrix_2017_2019_tidy"),
+    ("Off - pass designs 2022-26", "offense/pass_designs_2022_2026_tidy"),
+    ("Off - anticipation 2022-26", "offense/anticipation_2022_2026_tidy"),
+    ("Off - man-zone calls 2023-25", "offense/man_zone_calls_2023_2025_tidy"),
+    ("Off - edge by coverage", "offense/blitz_edge_by_coverage_2023_2025_tidy"),
+    ("Off - design x call 2023-25", "offense/design_by_call_2023_2025_tidy"),
     ("Fact-check - paper numbers", "factcheck_report"),
 ]
+
+
+OFF_LABELS = {
+    "situation": "Situation", "runs": "Runs", "dropbacks": "Dropbacks", "run_flag_rate": "Run-flag rate (runs)", "pass_blitz_rate": "Pass-blitz rate (dropbacks)",
+    "test": "Check", "n": "N", "estimate": "Estimate", "se": "Std. error", "p_value": "p-value", "result": "Run result", "flag_rate": "Run-flag rate",
+    "plays": "Plays", "pass_share": "Pass share", "n_run_blitz": "Runs, flagged", "n_run_no": "Runs, not flagged", "n_pass_blitz": "Dropbacks, blitz",
+    "n_pass_no": "Dropbacks, no blitz", "epa_run_blitz": "EPA, run vs blitz", "epa_run_no": "EPA, run vs no blitz", "epa_pass_blitz": "EPA, pass vs blitz",
+    "epa_pass_no": "EPA, pass vs no blitz", "edge_run": "Blitz edge on runs (upper bound)", "se_run": "Std. error, run edge", "p_run": "p-value, run edge",
+    "edge_pass": "Blitz edge on passes", "se_pass": "Std. error, pass edge", "p_pass": "p-value, pass edge", "edge_all": "Blitz edge, all plays (upper bound)",
+    "se_all": "Std. error, all-plays edge", "p_all": "p-value, all-plays edge", "break_even_run_edge": "Break-even edge on runs",
+    "pass_advantage": "Offense's EPA gain from passing", "se_pass_adv": "Std. error, gain from passing", "p_pass_adv": "p-value, gain from passing",
+    "design": "Pass design", "share": "Share", "blitz_rate": "Blitz rate", "epa_blitz": "EPA vs blitz", "epa_no_blitz": "EPA vs no blitz",
+    "pressure_blitz": "Pressure rate vs blitz", "pressure_no_blitz": "Pressure rate vs no blitz", "edge": "Blitz edge, adjusted", "ci_low": "CI low", "ci_high": "CI high",
+    "mean_outcome": "Base rate", "tendency_sd": "SD of tendency (share)", "effect_per_10_points": "Change in rate per 10 points of opponent's earlier rate",
+    "se_per_10_points": "Std. error of change", "call": "Defense's call", "epa": "EPA", "pressure": "Pressure rate", "sack": "Sack rate",
+    "explosive": "Explosive rate (20+)", "epa_vs_no_blitz_zone": "EPA vs no blitz zone, adjusted", "coverage": "Coverage",
+}
+
+
+def prepare_offense_tables():
+    """Tidy, labeled versions of the offense-side outputs for the workbook."""
+    o = f"{OUT}/offense"
+    for name in ["run_flag_vs_pass_blitz_by_situation", "run_flag_validity", "run_flag_by_result", "game_matrix_2017_2019", "pass_designs_2022_2026",
+                 "anticipation_2022_2026", "man_zone_calls_2023_2025", "blitz_edge_by_coverage_2023_2025", "design_by_call_2023_2025"]:
+        t = pd.read_csv(f"{o}/{name}.csv")
+        if name == "design_by_call_2023_2025":
+            t.columns = ["Pass design"] + [("EPA, " if c.startswith("mean|") else "Plays, ") + c.split("|")[1] for c in t.columns[1:]]
+        else:
+            t = t.rename(columns=OFF_LABELS)
+        t.to_csv(f"{o}/{name}_tidy.csv", index=False)
 
 
 def prepare_definition_tables():
@@ -181,6 +220,7 @@ ABOUT = [
     ["", "FTN Data charting via nflverse (CC-BY-SA 4.0; attribution: FTN Data via nflverse): https://nflreadr.nflverse.com/articles/dictionary_ftn_charting.html"],
     ["", "nflverse participation data (2022: credit NFL NextGenStats via nflverse; 2023+: FTN Data via nflverse): https://nflreadr.nflverse.com/reference/load_participation.html"],
     ["", "NFL Next Gen Stats passing via nflverse (time to throw): https://github.com/nflverse/nflverse-data/releases/tag/nextgen_stats ; definitions: https://nflreadr.nflverse.com/articles/dictionary_nextgen_stats.html"],
+    ["Offense's side", "The 'Off' tabs (paper Sections 1.6 and 5; code offense_response.py). Run-play blitz flag (Big Data Bowl 2020, 2017-2019): a run counts as a blitz if any off-ball defender is 1+ yard into the offensive backfield at the handoff; it partly records the play's result, so run and all-plays edges are upper bounds. Game matrix: one model per situation with blitz, pass and blitz x pass, offense-season, defense-season and situation-cell fixed effects, yards to go, clustered by game; all-plays edge weights run and pass edges by the offense's pass share; break-even = run edge that would make the all-plays edge zero; offense's gain from passing is at the defense's pass-blitz rate. Pass designs (FTN 2022-2026) are mutually exclusive: screen, then RPO pass, then play action, then standard dropback. Anticipation uses each team's rates in its earlier games that season (third game on); effects per 10 percentage points. Man/zone uses FTN 2023-2025 because Next Gen Stats coverage labels are missing on sacks and scrambles before 2023."],
     ["One definition", "The 'Def' tabs put all eleven seasons on FTN's definition. Each Next Gen Stats rusher count (2016-2021) is replaced by the share of plays with that count that FTN called a blitz on the 21,107 plays of 2022 both charted (Def - translation table); the mapping is stable by down and by half-season (Def - translation stability). Edges use that probability in place of the 0/1 blitz indicator (regression calibration), with the same controls as the paper. Def - who-rushes check counts four-man rushes with a linebacker or DB as blitzes (2022-2025). Code: harmonize_definitions.py; paper Sections 1.5, 3.7 and 3.8."],
     ["Checks", "Research-notes tables: recomputed by verify_independent.py (217 of 217 matched). Paper draft: every printed number recomputed from the raw data by factcheck_paper.py, written separately from the analysis code; results are in the 'Fact-check - paper numbers' tab. See the 'nfl blitz fact-check log' doc for how to run it yourself."],
 ]
@@ -253,6 +293,7 @@ def main():
     ws.freeze_panes = "A2"
     prepare_qb_tables()
     prepare_definition_tables()
+    prepare_offense_tables()
     for name, key in SHEETS + PAPER + QB + DEFS:
         df = pd.read_csv(f"{OUT}/{key}.csv")
         if key == "presnap_features":

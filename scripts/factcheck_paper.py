@@ -5,12 +5,14 @@ What it does
      from https://github.com/nflverse/nflverse-data/releases into ./nflverse_data (skipped if already there).
   2. Rebuilds the dropback data set from scratch. This code is written separately from the analysis scripts
      (it shares no code with them) so that a mistake in one is unlikely to be repeated in the other.
-  3. Recomputes each number printed in the paper (including the one-definition translation in Sections 1.5 and 3.7-3.8), looks it up by its key in paper_claims.csv,
+  3. Recomputes each number printed in the paper (including the one-definition translation in Sections 1.5 and 3.7-3.8, the run-play blitz flag in
+     Section 1.6 and the offense's side of the game in Section 5), looks it up by its key in paper_claims.csv,
      formats it the way the paper does, and marks it PASS if the printed text matches exactly.
   4. Checks the example quarterback-season labels named in Section 4.2 (paper_claims_qb_examples.csv).
   5. Writes factcheck_report.csv (one row per number) and prints a summary.
 
 Run:  python factcheck_paper.py [paper_claims.csv] [paper_claims_qb_examples.csv]
+Sections 1.6 and 5.2 also need the Big Data Bowl 2020 train.csv from Kaggle (set BDB2020_TRAIN to its path; default ./train.csv).
 Needs: pandas, numpy, scipy, pyarrow (all preinstalled in Google Colab). Takes about 5-10 minutes.
 
 Data snapshot. The paper uses 2016-2025 plus 2026 games played through November 26, 2026; 2026 quarterback
@@ -32,6 +34,7 @@ DATA = os.environ.get("NFL_DATA", "nflverse_data")
 CLAIMS_CSV = sys.argv[1] if len(sys.argv) > 1 else "paper_claims.csv"
 EXAMPLES_CSV = sys.argv[2] if len(sys.argv) > 2 else "paper_claims_qb_examples.csv"
 LAST_GAME_DATE_2026 = "2026-11-26"
+BDB2020_TRAIN = os.environ.get("BDB2020_TRAIN", "train.csv")
 LAST_COMPLETE_WEEK_2026 = 11
 REL = "https://github.com/nflverse/nflverse-data/releases/download"
 os.makedirs(DATA, exist_ok=True)
@@ -103,16 +106,16 @@ for season in range(2016, 2027):
         part["n_te"] = [o[1] if o else np.nan for o in op]
         part["dbs"] = [np.nan if v is None else v for v in dbs]
         part = part[["game_id", "play_id", "n_rb", "n_te", "dbs", "number_of_pass_rushers", "offense_formation",
-                     "was_pressure", "time_to_throw", "defense_coverage_type"]]
+                     "was_pressure", "time_to_throw", "defense_coverage_type", "defense_man_zone_type"]]
         x = x.merge(part, on=["game_id", "play_id"], how="left")
     else:
-        for c in ["n_rb", "n_te", "dbs", "number_of_pass_rushers", "was_pressure", "time_to_throw", "defense_coverage_type"]:
+        for c in ["n_rb", "n_te", "dbs", "number_of_pass_rushers", "was_pressure", "time_to_throw", "defense_coverage_type", "defense_man_zone_type"]:
             x[c] = np.nan
         x["offense_formation"] = None
     if season >= 2022:
         ftn = pd.read_parquet(fetch("ftn_charting", f"ftn_charting_{season}.parquet"),
                               columns=["nflverse_game_id", "nflverse_play_id", "n_pass_rushers", "n_blitzers", "qb_location",
-                                       "n_offense_backfield", "is_play_action", "is_screen_pass"])
+                                       "n_offense_backfield", "is_play_action", "is_screen_pass", "is_rpo"])
         ftn = ftn.rename(columns={"nflverse_game_id": "game_id", "nflverse_play_id": "play_id"})
         x = x.merge(ftn, on=["game_id", "play_id"], how="left")
         x["rushers"] = x.n_pass_rushers
@@ -125,6 +128,7 @@ for season in range(2016, 2027):
         x["is_empty"] = x.offense_formation == "EMPTY"
         x["is_play_action"] = np.nan
         x["is_screen_pass"] = np.nan
+        x["is_rpo"] = np.nan
     x["ngs_rushers_2022"] = x.number_of_pass_rushers if season == 2022 else np.nan
     x = x[x.rushers > 0]
     plays.append(x)
@@ -261,7 +265,18 @@ def cluster_ols(y, X, groups, correction):
         V *= G / (G - 1) * (N - 1) / (N - correction["df_k"])
         se = np.sqrt(np.diag(V))
         p = 2 * stats.t.sf(np.abs(b / se), G - 1)
+    LAST["V"], LAST["G"] = V, G
     return b, se, p
+
+
+LAST = {}
+
+
+def combo(b, w):
+    """Estimate, SE and p (t with G-1 df) for sum(w[i] * b[i]) from the most recent fe_ols fit."""
+    w = np.asarray(w + [0.0] * (len(b) - len(w)))
+    est, se = float(w @ b), float(np.sqrt(w @ LAST["V"] @ w))
+    return est, se, 2 * stats.t.sf(abs(est / se), LAST["G"] - 1)
 
 
 # joint model: EPA on blitz x (formation, personnel class, defensive package) + down/distance group + season
@@ -495,9 +510,162 @@ for k, x in [("count", "bl_f"), ("who", "who")]:
         R[f"def.who.{k}.{s_}.edge"], R[f"def.who.{k}.{s_}.ci_low"], R[f"def.who.{k}.{s_}.ci_high"] = -b[0], -b[0] - 1.96 * se[0], -b[0] + 1.96 * se[0]
 
 
+# ------------------------------------------------------------------ 4c. run-play blitz flag (Section 1.6) and the offense's side (Section 5)
+def rcell(df):
+    df["sit"] = [situation(a, b) for a, b in zip(df.down, df.ydstogo)]
+    df["cell"] = (df.sit + "|" + right_closed_bin(df.yardline_100.to_numpy(float), [0, 10, 20, 40, 60, 80, 100]).astype(str) + "|"
+                  + right_closed_bin(df.score_differential.to_numpy(float), [-100, -17, -9, -4, 3, 8, 16, 100]).astype(str) + "|" + df.qtr.astype(str))
+    df["def_season"] = df.defteam + df.season.astype(str)
+    df["off_season"] = df.posteam + df.season.astype(str)
+    return df
+
+
+if os.path.exists(BDB2020_TRAIN):
+    t = pd.read_csv(BDB2020_TRAIN, low_memory=False)
+    fix = {"ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU"}
+    poss, fpos = t.PossessionTeam.replace(fix), t.FieldPosition.replace(fix)
+    offense = np.where(t.Team == "home", t.HomeTeamAbbr == poss, t.VisitorTeamAbbr == poss)
+    xstd = np.where(t.PlayDirection == "left", 120 - t.X, t.X)
+    los = np.where(fpos == poss, 10 + t.YardLine, 110 - t.YardLine)
+    dl = t.DefensePersonnel.str.extract(r"(\d+) DL")[0].astype(float)
+    offball = t.Position.isin(["ILB", "MLB", "LB", "CB", "SS", "FS", "S", "DB", "SAF"]) | ((t.Position == "OLB") & (dl >= 4))
+    t["sent"] = (~offense) & offball & ((xstd - los) <= -1)
+    flag = t.groupby(["GameId", "PlayId"]).sent.any().reset_index()
+    flag["play_id"] = flag.PlayId - flag.GameId * 10000
+    runs = []
+    for y in (2017, 2018, 2019):
+        pb = pd.read_parquet(fetch("pbp", f"play_by_play_{y}.parquet"),
+                             columns=["game_id", "old_game_id", "play_id", "season", "season_type", "posteam", "defteam", "down", "ydstogo",
+                                      "yardline_100", "score_differential", "qtr", "epa", "yards_gained"])
+        pb["old_game_id"] = pb.old_game_id.astype("int64")
+        runs.append(flag.merge(pb, left_on=["GameId", "play_id"], right_on=["old_game_id", "play_id"], how="inner"))
+    runs = pd.concat(runs, ignore_index=True)
+    runs = runs[runs.down.between(1, 4) & runs.epa.notna()].copy()
+    runs["bl"] = runs.sent
+    R["runblitz.runs"], R["runblitz.rate"] = len(runs), runs.bl.mean()
+    yg = runs.yards_gained
+    R["runblitz.by_result.loss"], R["runblitz.by_result.gain4"] = runs[yg <= 0].bl.mean(), runs[yg >= 4].bl.mean()
+    pas = d[d.season.between(2017, 2019) & (d.season_type == "REG") & d.game_id.isin(runs.game_id.unique())]
+    keep = ["game_id", "season", "posteam", "defteam", "down", "ydstogo", "yardline_100", "score_differential", "qtr", "epa", "bl"]
+    G = pd.concat([runs[keep].assign(is_pass=0.0), pas[keep].assign(is_pass=1.0)], ignore_index=True)
+    G["bl"] = G.bl.astype(float)
+    G = rcell(G)
+    G["bxp"] = G.bl * G.is_pass
+    R["runblitz.pass_rate"] = G[G.is_pass == 1].bl.mean()
+    tr = G.groupby(["def_season", "is_pass"]).bl.mean().unstack()
+    R["runblitz.team_corr"], R["runblitz.team_corr.n"] = np.corrcoef(tr[0.0], tr[1.0])[0, 1], len(tr)
+    # game-to-game within a defense-season: weighted by runs, defense-season effects, clustered by defense-season
+    gm = G.groupby(["game_id", "defteam", "def_season", "is_pass"]).bl.agg(["mean", "size"]).unstack("is_pass").dropna()
+    gm.columns = ["rr", "pr", "nr", "np_"]
+    gm = gm[(gm.nr >= 10) & (gm.np_ >= 10)].reset_index()
+    w = gm.nr.to_numpy(float)
+    ds_code = pd.factorize(gm.def_season)[0]
+    def wdemean(v):
+        num, den = np.bincount(ds_code, w * v), np.bincount(ds_code, w)
+        return v - (num / den)[ds_code]
+    yv, xv = wdemean(gm.rr.to_numpy(float)), wdemean(gm.pr.to_numpy(float))
+    sw = np.sqrt(w)
+    b_, se_, p_ = cluster_ols(yv * sw, (xv * sw)[:, None], gm.def_season.to_numpy(), {"df_k": 2})
+    R["runblitz.game_slope"], R["runblitz.game_slope.se"], R["runblitz.game_slope.p"], R["runblitz.game_slope.n"] = b_[0], se_[0], p_[0], len(gm)
+    for s_ in ["All"] + SITS:
+        x = G if s_ == "All" else G[G.sit == s_]
+        k = f"off.game.{s_}"
+        q, pr = x.is_pass.mean(), x[x.is_pass == 1].bl.mean()
+        R[f"{k}.runs"], R[f"{k}.dropbacks"], R[f"{k}.pass_share"] = int((x.is_pass == 0).sum()), int((x.is_pass == 1).sum()), q
+        R[f"{k}.run_share"] = 1 - q
+        b, se, p = fe_ols(x, "epa", ["bl", "is_pass", "bxp", "ydstogo"], FE3)
+        R[f"{k}.edge_run"], _, R[f"{k}.p_run"] = combo(b, [-1.0])
+        R[f"{k}.edge_pass"], _, R[f"{k}.p_pass"] = combo(b, [-1.0, 0.0, -1.0])
+        R[f"{k}.edge_all"], _, R[f"{k}.p_all"] = combo(b, [-1.0, 0.0, -q])
+        R[f"{k}.pass_adv"], _, R[f"{k}.p_pass_adv"] = combo(b, [0.0, 1.0, pr])
+        R[f"{k}.break_even"] = -q * R[f"{k}.edge_pass"] / (1 - q)
+        R[f"{k}.break_even_cost"] = -R[f"{k}.break_even"]
+else:
+    print("Big Data Bowl 2020 train.csv not found: Section 1.6 and 5.2 numbers will show as not recomputed")
+
+# pass designs, 2022-2026
+C = d[(d.season >= 2022) & d.is_screen_pass.notna()].copy()
+C["design"] = np.where(C.is_screen_pass.astype(bool), "Screen", np.where(C.is_rpo.astype(bool), "RPO pass",
+                       np.where(C.is_play_action.astype(bool), "Play action", "Standard dropback")))
+C["blf"] = C.bl.astype(float)
+DESIGNS = ["Standard dropback", "Play action", "Screen", "RPO pass"]
+for i, k_ in enumerate(DESIGNS):
+    C[f"ds{i}"] = (C.design == k_).astype(float)
+    C[f"bd{i}"] = C.blf * C[f"ds{i}"]
+b, se, p = fe_ols(C, "epa", ["bd0", "bd1", "bd2", "bd3", "ds1", "ds2", "ds3", "ydstogo"], FE3)
+for i, k_ in enumerate(DESIGNS):
+    g = C[C.design == k_]
+    k = f"off.design.{k_}"
+    R[f"{k}.n"], R[f"{k}.share"], R[f"{k}.blitz_rate"] = len(g), len(g) / len(C), g.blf.mean()
+    R[f"{k}.epa_blitz"], R[f"{k}.epa_no_blitz"] = g[g.bl].epa.mean(), g[~g.bl].epa.mean()
+    R[f"{k}.edge_simple"] = R[f"{k}.epa_no_blitz"] - R[f"{k}.epa_blitz"]
+    R[f"{k}.pressure_blitz"], R[f"{k}.pressure_no_blitz"] = g[g.bl].pres.mean(), g[~g.bl].pres.mean()
+    R[f"{k}.edge"], R[f"{k}.p"] = -b[i], p[i]
+    R[f"{k}.edge.ci_low"], R[f"{k}.edge.ci_high"] = -b[i] - 1.96 * se[i], -b[i] + 1.96 * se[i]
+
+# anticipation, 2022-2026: tendencies from earlier games of the same season
+C["scr"] = (C.design == "Screen").astype(float)
+C["pa_"] = (C.design == "Play action").astype(float)
+dg = C.groupby(["defteam", "season", "week", "game_id"]).agg(b=("blf", "sum"), n=("blf", "size")).reset_index().sort_values(["defteam", "season", "week"])
+dg["prior_n"] = dg.groupby(["defteam", "season"]).n.cumsum() - dg.n
+dg["opp_blitz_prior"] = (dg.groupby(["defteam", "season"]).b.cumsum() - dg.b) / dg.prior_n
+dg["k"] = dg.groupby(["defteam", "season"]).cumcount()
+og = C.groupby(["posteam", "season", "week", "game_id"]).agg(s=("scr", "sum"), a=("pa_", "sum"), n=("scr", "size")).reset_index().sort_values(["posteam", "season", "week"])
+og["prior_n"] = og.groupby(["posteam", "season"]).n.cumsum() - og.n
+og["off_screen_prior"] = (og.groupby(["posteam", "season"]).s.cumsum() - og.s) / og.prior_n
+og["off_pa_prior"] = (og.groupby(["posteam", "season"]).a.cumsum() - og.a) / og.prior_n
+og["k"] = og.groupby(["posteam", "season"]).cumcount()
+allp = []
+for y in range(2022, 2027):
+    x = pbp_all[y]
+    x = x[x.play_type.isin(["run", "pass"]) & x.down.between(1, 4) & x.posteam.notna()]
+    f = pd.read_parquet(fetch("ftn_charting", f"ftn_charting_{y}.parquet"), columns=["nflverse_game_id", "nflverse_play_id", "is_rpo"])
+    f = f.rename(columns={"nflverse_game_id": "game_id", "nflverse_play_id": "play_id"}).drop_duplicates(["game_id", "play_id"])
+    allp.append(x.merge(f, on=["game_id", "play_id"], how="inner"))
+allp = rcell(pd.concat(allp, ignore_index=True))
+allp["passed"], allp["rpo"] = allp.qb_dropback.astype(float), allp.is_rpo.astype(float)
+A1 = allp.merge(dg[["game_id", "defteam", "opp_blitz_prior", "k"]], on=["game_id", "defteam"])
+A1 = A1[A1.k >= 2]
+C = rcell(C)
+A2 = C.merge(dg[["game_id", "defteam", "opp_blitz_prior", "k"]], on=["game_id", "defteam"])
+A2 = A2[A2.k >= 2]
+A3 = C.merge(og[["game_id", "posteam", "off_screen_prior", "off_pa_prior", "k"]], on=["game_id", "posteam"])
+A3 = A3[A3.k >= 2]
+R["off.ant.blitz_sd"] = A2.opp_blitz_prior.std()
+for key, frame, yv_, xv_, fes in [("pass", A1, "passed", "opp_blitz_prior", ["off_season", "cell"]), ("rpo", A1, "rpo", "opp_blitz_prior", ["off_season", "cell"]),
+                                  ("screen", A2, "scr", "opp_blitz_prior", ["off_season", "cell"]), ("pa", A2, "pa_", "opp_blitz_prior", ["off_season", "cell"]),
+                                  ("def_screen", A3, "blf", "off_screen_prior", ["def_season", "cell"]), ("def_pa", A3, "blf", "off_pa_prior", ["def_season", "cell"])]:
+    b, se, p = fe_ols(frame, yv_, [xv_], fes)
+    R[f"off.ant.{key}.n"], R[f"off.ant.{key}.base"] = len(frame), frame[yv_].mean()
+    R[f"off.ant.{key}.effect"], R[f"off.ant.{key}.p"] = b[0] * 0.10, p[0]
+
+# man or zone behind the call, 2023-2025 (FTN labels sacks and scrambles; earlier Next Gen Stats labels do not)
+E = d[d.season.between(2023, 2025) & d.defense_man_zone_type.isin(["MAN_COVERAGE", "ZONE_COVERAGE"])].copy()
+E["man"] = (E.defense_man_zone_type == "MAN_COVERAGE").astype(float)
+E["blf"] = E.bl.astype(float)
+E["call"] = np.where(E.bl, "Blitz, ", "No blitz, ") + np.where(E.man == 1, "man", "zone")
+MZ = ["No blitz, zone", "No blitz, man", "Blitz, zone", "Blitz, man"]
+for i, k_ in enumerate(MZ[1:]):
+    E[f"mz{i}"] = (E.call == k_).astype(float)
+b, se, p = fe_ols(E, "epa", ["mz0", "mz1", "mz2", "ydstogo"], FE3)
+for i, k_ in enumerate(MZ):
+    g = E[E.call == k_]
+    k = f"off.mz.{k_}"
+    R[f"{k}.n"], R[f"{k}.share"], R[f"{k}.epa"] = len(g), len(g) / len(E), g.epa.mean()
+    R[f"{k}.pressure"], R[f"{k}.sack"], R[f"{k}.explosive"] = g.pres.mean(), g.sack.mean(), g.expl.mean()
+    if i > 0:
+        R[f"{k}.adj"], R[f"{k}.p"] = b[i - 1], p[i - 1]
+E["bman"], E["bzone"] = E.blf * E.man, E.blf * (1 - E.man)
+b, se, p = fe_ols(E, "epa", ["bman", "bzone", "man", "ydstogo"], FE3)
+R["off.cov.Man.edge"], R["off.cov.Man.p"], R["off.cov.Zone.edge"], R["off.cov.Zone.p"] = -b[0], p[0], -b[1], p[1]
+R["off.cov.Man.blitz_rate"], R["off.cov.Zone.blitz_rate"] = E[E.man == 1].blf.mean(), E[E.man == 0].blf.mean()
+
+
 # ------------------------------------------------------------------ 5. compare with the paper
 def e3(x):
     s = f"{x:+.3f}"
+    if s in ("+0.000", "-0.000"):
+        return "0.000"
     return s.replace("+", "") if x < 0 else s
 
 

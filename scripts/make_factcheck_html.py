@@ -29,8 +29,8 @@ H = ["<h1>nfl blitz fact-check log</h1>",
 
 H.append("<h2>How to fact-check everything yourself (fastest path)</h2><ol>"
          f"<li><b>Every number in the paper draft (about 10 minutes, no setup).</b> Open the {a('nfl blitz paper fact-check notebook', NOTEBOOK_URL)} (it opens in Google Colab; sign in with your Google account) and choose Runtime, then Run all. "
-         "It downloads the raw public data, rebuilds the data set with code written separately from the analysis, recomputes all 580 numbers in the paper plus the 50 quarterback-season labels in Section 4.2, and marks each PASS or FAIL. "
-         "Last run November 30, 2026: 630 of 630 PASS, with the largest unrounded difference 0.0000000014. A lookup cell lets you pull up any single number.</li>"
+         "It downloads the raw public data, rebuilds the data set with code written separately from the analysis, recomputes all 798 numbers in the paper plus the 50 quarterback-season labels in Section 4.2, and marks each PASS or FAIL. For the run-play numbers (Sections 1.6 and 5.2) it also needs the Big Data Bowl 2020 train.csv from Kaggle. "
+         "Last run December 2, 2026: 848 of 848 PASS. A lookup cell lets you pull up any single number.</li>"
          "<li><b>Outside sources (about 30 minutes).</b> Work down the Published statistics and Academic citations tables below. Each row gives the link, the exact claim, and what was found. Start with the figures the paper quotes as numbers: Opta (42.7% vs 31.5%), NFL Next Gen Stats chip blocks (26.8% vs 21.3%), FTN team blitz rates, and ESPN's 2.36-second time to throw.</li>"
          "<li><b>Comparisons with other people's data.</b> The notebook also prints FTN's published 2023 and 2024 team blitz rates next to ours (all eight teams within 0.4 points in 2024; within 1.4 in 2023) and checks the Next Gen Stats time-to-throw input against ESPN.</li>"
          "<li><b>Research notes and data sheet.</b> verify_independent.py (in the folder) recomputes 217 values in the research notes from the raw files: 217 of 217 matched on November 28, 2026. It needs the analysis tables, so run build_dataset.py and analyze_blitz.py first.</li>"
@@ -43,11 +43,21 @@ H.append("<h2>Summary</h2><ul>"
          "<li><b>Published statistics:</b> 24 articles and data pages re-opened. 19 matched as written. Five needed corrections: one wrong season, two descriptions that went beyond what the source says, one missing season label, and one inference of ours that read as the source's claim.</li>"
          "<li><b>Academic citations:</b> 14 checked. Eight had incomplete or wrong bibliographic details (author names, titles, journal or pages), now fixed. The findings attributed to each paper matched. One source (Burke 2008) could not be opened because the archive site did not respond; its details come from a Cornell course blog that cites it.</li>"
          "<li><b>Replication:</b> an independent analysis in your Drive (groundwork_report.md, folder \"NFL Blitz Game Theory Research\") reproduced the main league-wide numbers to within about 0.01 EPA per play. It differs on two-back personnel; the collaboration notes doc explains why (fullbacks).</li>"
-         "<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks and Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, is recomputed by factcheck_paper.py from the raw files: 630 of 630 matched exactly at printed precision, including regression standard errors and p-values.</li>"
+         "<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks, Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, Section 1.6 on blitzes on run plays and Section 5 on the offense's side of the game, is recomputed by factcheck_paper.py from the raw files: 848 of 848 matched exactly at printed precision, including regression standard errors and p-values.</li>"
          "<li><b>Files:</b> earlier versions were moved to Drive trash after being superseded, or renamed \"ok to delete\" where Drive did not allow it. Use the files in the folder.</li></ul>")
 
-H.append("<h2>What changed in this version (one blitz definition and sources, November 30 to December 2, 2026)</h2>")
+H.append("<h2>What changed in this version (one blitz definition, sources, run plays and the offense's side, November 30 to December 2, 2026)</h2>")
 dv = [
+    ("New: blitzes on run plays (Section 1.6)", "Run-play blitzes were discussed only in the research notes and the limitations document.",
+     "The paper defines a run-play blitz as the same pre-snap call as on a pass (5+ sent) and sets out two rules. Rule 1 (Big Data Bowl 2020 handoff snapshot, 2017-2019): any off-ball defender 1+ yard into the backfield at the handoff; flags 19.7% of 31,007 runs. Checks: run-flag and pass-blitz rates correlate 0.35 across 96 defense-seasons, and move together game to game within a defense's season (0.17, p <0.001); the flag fires on 26.1% of runs that gained no yards vs 18.3% of runs that gained 4+, so estimates using it are upper bounds. Rule 2 (pre-reaction model) is written but needs full tracking; the Big Data Bowl 2024 and 2025 releases have been withdrawn.",
+     "Paper Section 1.6; notebook runblitz.* keys (needs Big Data Bowl 2020 train.csv)"),
+    ("New: the offense's side of the game (Section 5)", "Results held the offense's call fixed.",
+     "Run or pass x blitz or no blitz by situation (2017-2019); pass designs (standard dropback, play action, screen, RPO pass, 2022-2026); whether offenses and defenses respond to each other's earlier-game tendencies (2022-2026); man vs zone behind the call (2023-2025). Code: offense_response.py.",
+     "Paper Section 5; Off tabs in the sheet; notebook off.* keys"),
+    ("Man vs zone uses 2023-2025 only", "n/a (new analysis).",
+     "Next Gen Stats coverage labels (2018-2022) are missing on every sack and scramble, which would hide much of what a blitz achieves; FTN's 2023-2025 labels cover nearly every dropback.", "Paper Section 5.5"),
+    ("Abstract: one sentence on the offense's response and one on run plays", "n/a",
+     "Offenses called more screens (+0.4 points) and less play action (-0.9 points) per 10 points of the opponent's earlier blitz rate; run-play estimates are upper bounds.", "Notebook off.ant keys"),
     ("New: one definition across all eleven seasons", "2016-2021 used Next Gen Stats counts and 2022-2026 FTN counts, which disagree on 13% of 2022 plays.",
      "Next Gen Stats counts translated into the share FTN called a blitz on the 21,107 plays of 2022 both charted (stable by down and by half-season). On one definition: edge +0.031 (95% CI +0.014 to +0.048) over 2016-2026; blitz rates about 21% through 2022, then 25-27% in 2023-2025 and 31% in 2026. Paper Sections 1.5 and 3.7.",
      "harmonize_definitions.py; notebook def.* keys"),
@@ -201,8 +211,10 @@ data_rows = [
     ("Personnel blitz rates and edges (11, 12, 13, 21, 22), 2016-2025", "Offensive personnel", "Recomputed, fullbacks counted as backs"),
     ("Under center 38.4%, edge +0.047; play action +0.043; screen -0.059", "Formation; Pre-snap features", "Recomputed"),
     ("Team blitz rates and edges, 2017-2026", "Team summary by season", "Recomputed for MIN, SEA, CIN, TB, BAL in 2017, 2019, 2021, 2025, 2026"),
-    ("Paper draft: every printed number (formation, personnel class, rush type by formation, joint model, quarterback section)", "Paper - tabs; QB - tabs; Fact-check - paper numbers", "Recomputed: 580 of 580 numbers and 50 of 50 QB labels match (factcheck_paper.py / notebook)"),
+    ("Paper draft: every printed number (formation, personnel class, rush type by formation, joint model, quarterback section)", "Paper - tabs; QB - tabs; Fact-check - paper numbers", "Recomputed: 798 of 798 numbers and 50 of 50 QB labels match (factcheck_paper.py / notebook)"),
     ("Paper regressions: joint model, who gets blitzed, edge with QB controls, edge by archetype", "Paper - joint model; QB - who gets blitzed; QB - edge with QB controls; QB - edge by type in-game", "Recomputed with separate code (own fixed-effect and clustered standard-error routines): estimates, SEs and p-values match"),
+    ("Run-play flag and the offense's side: flag from the raw Big Data Bowl 2020 file, game matrix, pass designs, anticipation, man vs zone", "Off tabs",
+     "Recomputed with separate code (own flag, joins, tendencies, fixed-effect and clustered standard-error routines): all match"),
     ("One blitz definition: translation table, eras, season trend, situations, who-rushes check", "Definitions tabs", "Recomputed with separate code (own translation, fixed-effect and clustered standard-error routines): all match"),
     ("Regression-adjusted effects in the research notes", "Regression-adjusted", "Run with fixed effects (pyfixest) on all 11 seasons; not separately recomputed"),
     ("Cross-team correlations", "Equilibrium check", "From analyze_blitz.py; not separately recomputed"),
@@ -213,7 +225,7 @@ H.append(table(["Claim", "Sheet tab", "Check"], [[E(c) if "&amp;" not in c else 
 H.append("<h2>How to reproduce everything</h2><ol>"
          "<li>Download the raw files (free, no account): play_by_play_YYYY.parquet (2016-2026) from https://github.com/nflverse/nflverse-data/releases/tag/pbp, ftn_charting_YYYY.parquet (2022-2026) from https://github.com/nflverse/nflverse-data/releases/tag/ftn_charting, and pbp_participation_YYYY.parquet (2016-2025) from https://github.com/nflverse/nflverse-data/releases/tag/pbp_participation.</li>"
          "<li>For the quarterback analysis also download ngs_passing.parquet from https://github.com/nflverse/nflverse-data/releases/tag/nextgen_stats.</li>"
-         "<li>Run build_dataset.py, then analyze_blitz.py, section_tables.py, qb_archetypes.py and harmonize_definitions.py, then verify_independent.py and factcheck_paper.py (all in the Drive folder; Python 3 with pandas, pyarrow, statsmodels and pyfixest). The fact-check notebook does the last step on its own, with no other files.</li>"
+         "<li>Run build_dataset.py, then analyze_blitz.py, section_tables.py, qb_archetypes.py, harmonize_definitions.py and offense_response.py (the last needs the Big Data Bowl 2020 run files), then verify_independent.py and factcheck_paper.py (all in the Drive folder; Python 3 with pandas, pyarrow, statsmodels and pyfixest). The fact-check notebook does the last step on its own, with no other files.</li>"
          "<li>Note that nflverse updates its files during the season, so 2026 numbers will change as weeks are added and charting is corrected. The numbers here were pulled November 28, 2026.</li></ol>")
 
 open(OUT, "w").write("<html><head><meta charset='utf-8'></head><body style='font-family:Arial;font-size:11pt'>" + "\n".join(H) + "</body></html>")

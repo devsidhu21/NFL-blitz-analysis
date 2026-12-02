@@ -23,12 +23,12 @@ cells = [
 
 This notebook re-derives **every number printed in the paper draft** from the raw public data and tells you whether each one matches.
 
-**How to run:** in Google Colab choose **Runtime → Run all**. It downloads about 260 MB of nflverse data and takes roughly 5 to 10 minutes. Nothing to install and no files to upload.
+**How to run:** in Google Colab choose **Runtime → Run all**. It downloads about 260 MB of nflverse data and takes roughly 10 to 15 minutes. Nothing to install. To also check the run-play numbers (paper Sections 1.6 and 5.2), upload the Big Data Bowl 2020 `train.csv` from Kaggle to the notebook's files before running; without it those numbers show as not recomputed and everything else is still checked.
 
 **What it does**
 1. Downloads the raw files (nflverse play-by-play, FTN charting, participation, Next Gen Stats passing) from the nflverse GitHub releases.
 2. Rebuilds the dropback data set with code written separately from the analysis scripts (it shares no code with them).
-3. Recomputes each of the 580 numbers in the paper plus the 50 quarterback-season labels named in Section 4.2, formats each the way the paper prints it, and marks it **PASS** if the text matches exactly.
+3. Recomputes each of the 798 numbers in the paper plus the 50 quarterback-season labels named in Section 4.2, formats each the way the paper prints it, and marks it **PASS** if the text matches exactly.
 4. Compares a few figures with what other people have published (FTN team blitz rates, ESPN's Next Gen Stats time to throw).
 
 **How to read the result**
