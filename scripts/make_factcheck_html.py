@@ -46,7 +46,7 @@ H.append("<h2>Summary</h2><ul>"
          "<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks and Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, is recomputed by factcheck_paper.py from the raw files: 630 of 630 matched exactly at printed precision, including regression standard errors and p-values.</li>"
          "<li><b>Files:</b> earlier versions were moved to Drive trash after being superseded, or renamed \"ok to delete\" where Drive did not allow it. Use the files in the folder.</li></ul>")
 
-H.append("<h2>What changed in this version (one blitz definition, November 30, 2026)</h2>")
+H.append("<h2>What changed in this version (one blitz definition and sources, November 30 to December 2, 2026)</h2>")
 dv = [
     ("New: one definition across all eleven seasons", "2016-2021 used Next Gen Stats counts and 2022-2026 FTN counts, which disagree on 13% of 2022 plays.",
      "Next Gen Stats counts translated into the share FTN called a blitz on the 21,107 plays of 2022 both charted (stable by down and by half-season). On one definition: edge +0.031 (95% CI +0.014 to +0.048) over 2016-2026; blitz rates about 21% through 2022, then 25-27% in 2023-2025 and 31% in 2026. Paper Sections 1.5 and 3.7.",
@@ -54,6 +54,8 @@ dv = [
     ("New: who-rushes check", "Only the count definition was tested.", "2022-2025, counting four-man rushes with a linebacker or DB as blitzes: edge +0.027 vs +0.017 on the count definition. Conclusion unchanged. Paper Section 3.8.", "Notebook def.who keys"),
     ("Abstract: where the edge is concentrated (correction)", "\"First down and third down with five or more yards to go.\"",
      "\"First down and third down with ten or more yards to go.\" On one definition, third and 5-9 is not significant (p 0.229 same offense, same game), while first down and third and 10+ are.", "Notebook def.sit keys"),
+    ("Theory sources upgraded (December 2)", "Sections 1.2, 2.1 and 2.2 cited Wikipedia (Blitz; Zone blitz), two USA Football coaching blogs and Football Nation, none of which had been opened.",
+     "Those five citations removed. The sections now cite PFF (Diante Lee, 2022), Grantland (Chris B. Brown, 2011) and Bleacher Report (Matt Bowen, 2014), all opened and matching, and add PFF's figure that offenses used five-man pass protection more than 70% of the time in every season from 2018 through 2021. The Sports Info Solutions citation for simulated pressure stays.", "Paper Sections 1.2, 2.1, 2.2; Published statistics table below"),
     ("Cover 0 citation (correction, December 1)", "Wikipedia link labeled Cover 0 whose address was the Cover 6 page; the sentence said Cover 0 trades deep help for an extra rusher.",
      "The Scouting Academy glossary (Dan Hatman), opened and matching: man coverage with zero deep defenders, normally behind six or more rushers. The paper's sentence now says that.", "Paper Section 1.2; Published statistics table below"),
     ("Abstract: earlier vs later seasons (replaced)", "Era edges on mixed definitions (+0.011 FTN seasons vs +0.034 Next Gen Stats seasons).",
@@ -149,18 +151,14 @@ arts = [
      "Tighter formations; width 28.1 yd (2016) to 21.7 (2026); Vikings 76.9% (PFF), Commanders 52.1%.", "Opened. Description corrected."),
     ("Bruin Sports Analytics, QBs vs the blitz 2016-2024", "https://www.bruinsportsanalytics.com/post/which-quarterbacks-have-been-historically-great-against-the-blitz",
      "Blitz defined as more than 4 rushers; QBs with 150+ blitzed dropbacks.", "Indexed. Matches."),
-    ("Wikipedia, Blitz (gridiron football)", "https://en.wikipedia.org/wiki/Blitz_(gridiron_football)",
-     "A DB blitz is usually not anticipated by blockers; linebackers stunt to break protections; receivers sight-adjust into the area a blitzer vacates. Cited in the paper draft.", "Indexed. Matches."),
-    ("Wikipedia, Zone blitz", "https://www.Wikipedia.org/wiki/Zone_blitz",
-     "A fire zone rushes 5 with three deep and three underneath defenders. Cited in the paper draft.", "Indexed. Matches."),
+    ("PFF, Diante Lee, Feb 25, 2022", "https://www.pff.com/news/nfl-how-nfl-defenses-attacked-five-man-protections-2021",
+     "Offenses used five-man protection more than 70% of the time in every season since 2018 (article published before the 2022 season). In a half slide the center slides toward the likeliest fifth rusher; against six on the line the half slide leaves an unblockable defender and the QB must throw hot, typically underneath; a creeper adds a rusher while dropping an on-ball defender, wasting sliding linemen. Cited in the paper draft (Sections 2.1, 2.2).", "Opened. Matches."),
+    ("Grantland, Chris B. Brown, Sep 20, 2011", "https://grantland.com/features/beating-blitz/",
+     "Brady changed the play and protection against an all-out Jets blitz, keeping three bunch receivers in to block so the line could slide toward the overload; Manning checked to a receiver screen against a Dolphins pressure look. Cited in the paper draft (Section 2.2).", "Opened. Matches."),
+    ("Bleacher Report, Matt Bowen, June 2014", "https://bleacherreport.com/articles/2102559-nfl-101-breaking-down-the-basics-of-the-zone-blitz",
+     "The base zone blitz (fire zone) applies five-man pressure with a three-deep, three-under zone shell; pre-snap disguise aims to confuse protection schemes (slide protection, scan). Cited in the paper draft (Sections 1.2, 2.1, 2.2).", "Opened. Matches."),
     ("The Scouting Academy, ITP Glossary: Cover 0 (Dan Hatman, Sep 23, 2015)", "https://scoutingacademy.com/itp-glossary-cover-0/",
      "Cover 0 is man coverage with zero deep defenders, normally behind a rush of six or more. Cited in the paper draft (replaces a Wikipedia link whose address pointed to the Cover 6 page).", "Opened. Matches."),
-    ("USA Football, Fire 3 Simulated Pressure (Barry Hoover, 2019)", "https://blogs.usafootball.com/blog/7377/fire-3-simulated-pressure",
-     "A simulated pressure brings a non-traditional rusher (LB or DB) in exchange for dropping a traditional rusher (DL). Cited in the paper draft.", "Indexed. Matches."),
-    ("USA Football, sight adjustment rules (Bill Hewitt, 2017)", "https://blogs.usafootball.com/blog/4307/follow-these-8-rules-for-quarterback-and-receiver-sight-adjustment",
-     "The receiver replaces the area the blitz comes from, and that route is automatically hot. Cited in the paper draft.", "Indexed. Matches."),
-    ("Football Nation, What Is Blitz Pickup in Football?", "https://www.footballnationusa.com/post/what-is-blitz-pickup-football",
-     "Before the snap the offense decides who the line blocks, who the back owns, and what the QB does if more rushers come than the protection can handle. Cited in the paper draft.", "Indexed. Matches."),
     ("ESPN, Four ways Dolphins QB Tua Tagovailoa can improve in 2024", "https://global.espn.com/nfl/story/_/id/39493805/four-ways-dolphins-qb-tua-tagovailoa-improve-2024",
      "Tagovailoa's 2.36-second average time to throw was the fastest in the NFL in 2023 (Next Gen Stats). Used to check the time-to-throw input; our data has 2.36.", "Indexed. Matches. Note: PFF's 2023 QB Annual gives Tagovailoa 2.52 seconds (fourth-lowest) because PFF measures time to throw its own way; the paper uses Next Gen Stats throughout. https://www.pff.com/news/nfl-biggest-takeaways-2023-pff-qb-annual"),
     ("nflreadr, Next Gen Stats data dictionary", "https://nflreadr.nflverse.com/articles/dictionary_nextgen_stats.html",

@@ -173,12 +173,10 @@ SRC = {
     "ftn": "https://ftnfantasy.com/?p=157159",
     "pff_def": "https://www.pff.com/team-blitzing/",
     "sis": "https://www.sportsinfosolutions.com/2024/10/31/brian-flores-the-bogeyman",
-    "usaf_sim": "https://blogs.usafootball.com/blog/7377/fire-3-simulated-pressure",
-    "usaf_sight": "https://blogs.usafootball.com/blog/4307/follow-these-8-rules-for-quarterback-and-receiver-sight-adjustment",
-    "wiki_blitz": "https://en.wikipedia.org/wiki/Blitz_(gridiron_football)",
-    "wiki_zone": "https://www.Wikipedia.org/wiki/Zone_blitz",
+    "pff_lee": "https://www.pff.com/news/nfl-how-nfl-defenses-attacked-five-man-protections-2021",
+    "brown11": "https://grantland.com/features/beating-blitz/",
+    "bowen14": "https://bleacherreport.com/articles/2102559-nfl-101-breaking-down-the-basics-of-the-zone-blitz",
     "cover0": "https://scoutingacademy.com/itp-glossary-cover-0/",
-    "fn_pickup": "https://www.footballnationusa.com/post/what-is-blitz-pickup-football",
     "seth": "https://wsb.wharton.upenn.edu/wp-content/uploads/2023/12/Seth_2023_A.pdf",
     "chip": "https://www.nfl.com/_amp/the-secret-weapon-nfl-offenses-are-using-to-buy-qbs-an-extra-half-second",
     "sharp21": "https://www.sharpfootballanalysis.com/?p=44407",
@@ -195,7 +193,7 @@ SRC = {
 
 H = []
 H.append("<h1>When to Send Pressure: The Game Theory of Blitzing in the NFL by Down, Distance, Personnel, Formation and Quarterback</h1>")
-H.append("<p><i>Working draft, December 1, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, and controls for the quarterback. "
+H.append("<p><i>Working draft, December 2, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, and controls for the quarterback. "
          "Data, equilibrium tests, and the decision tool will follow. Numbers come from the "
          f"{a('nfl blitz data tables', SHEET_URL)} and are checked in the {a('nfl blitz fact-check log', FACTLOG_URL)}; see the {a('nfl blitz research', NOTES_URL)} notes for full tables. "
          "Every number in this draft is listed, with how to recompute it, in the fact-check notebook described in the log.</i></p>")
@@ -250,8 +248,8 @@ rows = [
     ["Six-plus blitz", "6 or more rushers", f"Heavy pressure; Cover 1 ({pct('coverage_mix.6.COVER_1', cov6.loc['COVER_1'], 0)}) or Cover 0 with no deep safety ({pct('coverage_mix.6.COVER_0', cov6.loc['COVER_0'], 0)}), 2023-2025", pct('rush_type.six.share', rt.loc['6+ man blitz'].share)],
 ]
 H.append(table(["Rush type", "Definition", "Typical purpose", "Share of dropbacks, 2022-2025"], rows))
-H.append(f"<p>A simulated pressure brings a non-traditional rusher in exchange for dropping a traditional one ({a('USA Football', SRC['usaf_sim'])}; {a('Sports Info Solutions', SRC['sis'])}). "
-         f"A fire zone rushes five with three deep and three underneath defenders behind it ({a('Wikipedia: Zone blitz', SRC['wiki_zone'])}). "
+H.append(f"<p>A simulated pressure brings a non-traditional rusher in exchange for dropping a traditional one ({a('Sports Info Solutions', SRC['sis'])}). "
+         f"A fire zone rushes five with three deep and three underneath defenders behind it ({a('Bowen 2014', SRC['bowen14'])}). "
          f"Cover 0 is man coverage with no deep defender, usually behind a rush of six or more ({a('The Scouting Academy', SRC['cover0'])}). "
          "Rush types that depend on who rushes (simulated pressure) can only be identified in FTN's 2022-2025 charting.</p>")
 H.append("<h3>1.3 Offensive, defensive and quarterback looks</h3><ul>"
@@ -283,17 +281,20 @@ H.append(table(["Next Gen Stats rushers", "2022 plays", "Share FTN called a blit
 SECTION[0] = "2. Theory"
 H.append("<h2>2. The theory: why blitz, and why not</h2>")
 H.append("<h3>2.1 What a blitz buys</h3><ul>")
-H.append(f"<li><b>Numbers against the protection.</b> Before the snap the offense decides who the line blocks, who the back picks up, and what the quarterback does if more rushers come than the protection can handle ({a('Football Nation', SRC['fn_pickup'])}). "
-         "When rushers outnumber blockers, someone is unblocked and the quarterback must throw before that rusher arrives.</li>")
+H.append(f"<li><b>Numbers against the protection.</b> Offenses used five-man pass protection more than 70% of the time in every season from 2018 through 2021 ({a('PFF, Lee 2022', SRC['pff_lee'])}). "
+         f"Against six defenders on the line, the usual answer is a half slide, in which the center slides toward the player most likely to become a fifth rusher; that leaves one defender unblocked, and the quarterback must throw hot, usually to an underneath route ({a('PFF, Lee 2022', SRC['pff_lee'])}). "
+         "A blitz forces that choice: keep more players in to block, or get the ball out before the free rusher arrives.</li>")
 H.append(f"<li><b>Less time to throw.</b> Quarterbacks released the ball in {V('s10.ttt_blitz', ttt_b, 'f2')} seconds against blitzes and {V('s10.ttt_no_blitz', ttt_n, 'f2')} seconds otherwise (2016-2025, excluding sacks).</li>")
 H.append(f"<li><b>More pressure and more sacks.</b> Pressure rose from {pct('s10.pressure_no_blitz', pres_n)} to {pct('s10.pressure_blitz', pres_b)} of dropbacks and sacks from {pct('s10.sack_no_blitz', sack_n)} to {pct('s10.sack_blitz', sack_b)}. "
          f"Sacks are where most of pressure's value lies: hurries and hits lower offensive EPA only slightly, while a sack lowers it sharply ({a('Seth 2023', SRC['seth'])}).</li>")
-H.append(f"<li><b>Confusion.</b> A blitz by a defensive back is usually not anticipated by blockers, and blitzing linebackers can run stunts that break a protection scheme ({a('Wikipedia: Blitz', SRC['wiki_blitz'])}). "
+H.append(f"<li><b>Confusion.</b> Disguise before the snap aims to confuse the offense's protection call, such as which way the line slides ({a('Bowen 2014', SRC['bowen14'])}). "
+         f"A creeper adds a rusher from off the ball while dropping a defender who lined up on the line, so linemen the offense slid toward a threat end up blocking no one ({a('PFF, Lee 2022', SRC['pff_lee'])}). "
          "Simulated pressures aim for the same confusion without giving up a coverage defender.</li></ul>")
 H.append("<h3>2.2 What a blitz costs</h3><ul>")
 H.append(f"<li><b>One fewer defender in coverage.</b> Behind blitzes, defenses mostly play man coverage with one deep safety: in 2023-2025, Cover 1 was behind {pct('coverage_behind_blitz.COVER_1', covb.loc['COVER_1'].share_within_rush, 0)} of blitzes and Cover 0, with no deep safety, behind {pct('coverage_behind_blitz.COVER_0', covb.loc['COVER_0'].share_within_rush, 0)}. "
-         f"Fire zones keep three deep defenders to limit big plays ({a('Wikipedia: Zone blitz', SRC['wiki_zone'])}).</li>")
-H.append(f"<li><b>Hot routes and sight adjustments.</b> Receivers are taught to replace the area a blitzer leaves, which makes that route an automatic quick throw ({a('USA Football', SRC['usaf_sight'])}; {a('Wikipedia: Blitz', SRC['wiki_blitz'])}).</li>")
+         f"Fire zones instead rush five and keep three deep and three underneath defenders in zone coverage ({a('Bowen 2014', SRC['bowen14'])}).</li>")
+H.append(f"<li><b>Hot throws and checks at the line.</b> When the protection cannot block every rusher, the quarterback throws hot, usually to an underneath route ({a('PFF, Lee 2022', SRC['pff_lee'])}). "
+         f"Quarterbacks also change the play or protection once they see the pressure coming: Tom Brady kept three receivers in to block against an all-out Jets blitz so his line could slide toward the overload, and Peyton Manning checked to a receiver screen against a Dolphins pressure look ({a('Brown 2011', SRC['brown11'])}).</li>")
 H.append(f"<li><b>Explosive plays.</b> Plays of 20+ yards rose from {pct('s10.explosive_no_blitz', exp_n)} to {pct('s10.explosive_blitz', exp_b)} of dropbacks against blitzes, and the offense gained a first down on the play more often ({pct('s10.first_down_blitz', conv_b)} vs {pct('s10.first_down_no_blitz', conv_n)}).</li>")
 H.append(f"<li><b>Offensive counters.</b> Screens are designed to let the rush through and throw behind it; against screens the blitz edge was {e3('feature.Screen.edge', fy('Screen').blitz_edge)} (95% CI {ci('feature.Screen.edge', fy('Screen').edge_ci_low, fy('Screen').edge_ci_high)}, 2022-2026). "
          f"Offenses also chip pass rushers more (chip blocks on 26.8% of pass plays in 2025, up from 21.3% in 2023; {a('Next Gen Stats', SRC['chip'])}), and defenses tend to avoid blitzing quarterbacks who release the ball quickly ({a('Sharp Football Analysis', SRC['sharp21'])}; Section 4.3 finds the same).</li></ul>")
@@ -536,9 +537,11 @@ H.append("<h3>4.7 Limits</h3><ul>"
 SECTION[0] = "Sources"
 H.append("<h2>Sources cited in this draft</h2><ul>")
 for lab, key in [("Opta Analyst, Matt Becker (Nov 11, 2026)", "opta"), ("FTN, 2024 Blitz Rates: The Blitz is Back!", "ftn"), ("PFF, team blitzing signature stats", "pff_def"),
-                 ("Sports Info Solutions, Brian Flores The Bogeyman (Oct 31, 2024)", "sis"), ("USA Football, Fire 3 Simulated Pressure (Barry Hoover, 2019)", "usaf_sim"),
-                 ("USA Football, 8 rules for sight adjustment (Bill Hewitt, 2017)", "usaf_sight"), ("Wikipedia, Blitz (gridiron football)", "wiki_blitz"), ("Wikipedia, Zone blitz", "wiki_zone"),
-                 ("The Scouting Academy, ITP Glossary: Cover 0 (Dan Hatman, Sep 23, 2015)", "cover0"), ("Football Nation, What Is Blitz Pickup in Football?", "fn_pickup"), ("Seth (2023), expected sack model", "seth"),
+                 ("Sports Info Solutions, Brian Flores The Bogeyman (Oct 31, 2024)", "sis"),
+                 ("PFF, Diante Lee, How NFL defenses attacked five-man protections in 2021 (Feb 25, 2022)", "pff_lee"),
+                 ("Grantland, Chris B. Brown, NFL Strategy: Beating the Blitz (Sep 20, 2011)", "brown11"),
+                 ("Bleacher Report, Matt Bowen, NFL 101: Breaking Down the Basics of the Zone Blitz (June 2014)", "bowen14"),
+                 ("The Scouting Academy, ITP Glossary: Cover 0 (Dan Hatman, Sep 23, 2015)", "cover0"), ("Seth (2023), expected sack model", "seth"),
                  ("NFL.com Next Gen Stats, chip blocks", "chip"), ("Sharp Football Analysis, Dan Pizzuta (Oct 22, 2021)", "sharp21"),
                  ("Kovash and Levitt (2009), NBER WP 15347", "kl"), ("Chiappori, Levitt and Groseclose (2002), AER", "clg"), ("Bundrick (2024), Mixed Strategy and The Money Down", "bundrick"),
                  ("nflreadr: participation data sources and license", "nflreadr_part"), ("nflreadr: FTN charting license", "nflreadr_ftn"),
