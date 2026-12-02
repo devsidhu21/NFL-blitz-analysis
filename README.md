@@ -45,6 +45,7 @@ All figures are for 2016 through November 26, 2026, regular season and playoffs,
 | `bdb2020_snapshot_blitz.py` | Big Data Bowl 2020 (one frame at the handoff, 2017–2019 runs). Flags off-ball linebackers and DBs already in the backfield. |
 | `bdb2020_run_blitz_outcomes.py` | Joins those flags to play-by-play outcomes. Read the results as an upper bound, because the flag partly records the result. |
 | `bdb2025_run_blitz.py` | Run-blitz detector for Big Data Bowl 2025 full tracking. It trains on pass plays, using PFF's `wasInitialPassRusher` labels, from alignment, pre-snap movement and the first 0.1 s after the snap, then applies the model to runs. |
+| `film_sample.py` | Draws the blind film-charting sample for checking the run-play flag against All-22 film: every 1st- and 2nd-down run in 12 random 2017–2019 games, with the flag held back in a separate key file. |
 | `make_fake_bdb.py` | Synthetic Big Data Bowl 2025 files with planted blitzes, for testing the detector without the real data. |
 | `notebooks/` | The paper fact-check notebook (runs on Colab: Runtime, Run all) and the Big Data Bowl 2025 detector notebook. |
 
