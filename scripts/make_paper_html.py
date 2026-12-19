@@ -235,8 +235,8 @@ SRC = {
 
 H = []
 H.append("<h1>When to Send Pressure: The Game Theory of Blitzing in the NFL by Down, Distance, Personnel, Formation and Quarterback</h1>")
-H.append("<p><i>Working draft, December 19, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests and the data. "
-         "Further equilibrium tests (Section 6) and the data appendix are new in this draft; the decision tool will follow. Numbers come from the "
+H.append("<p><i>Working draft, December 19, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests, a decision matrix for the play caller and the data. "
+         "Further equilibrium tests (Section 6), a decision matrix (Section 7) and the data appendix are new in this draft. Numbers come from the "
          f"{a('nfl blitz data tables', SHEET_URL)} and are checked in the {a('nfl blitz fact-check log', FACTLOG_URL)}; see the {a('nfl blitz research', NOTES_URL)} notes for full tables. "
          "Every number in this draft is listed, with how to recompute it, in the fact-check notebook described in the log.</i></p>")
 
@@ -897,6 +897,46 @@ H.append("<h3>6.6 What the further tests add</h3><ul>"
          "<li>The one situation picked on 2016-2023 kept a positive edge in 2024-2026 at about half the size, while defenses blitzed more everywhere: the pattern expected as play moves toward equilibrium.</li>"
          "<li>Late in close games, blitzing paid about as well as not blitzing in win probability, a little better for trailing defenses.</li>"
          "<li>After correcting for many tests, the overall edge stands, but no single subgroup difference is established on its own; the subgroup results show where the evidence points.</li></ul>")
+
+SECTION[0] = "7. Decision matrix"
+DM = pd.read_csv(f"{OUT}/decision/matrix_long.csv")
+dmm = DM[(DM.formation == "All") & (DM.score == "All")].set_index(["situation", "archetype"])
+dmf = DM[~((DM.formation == "All") & (DM.score == "All"))]
+H.append("<h2>7. A decision matrix for the play caller</h2>")
+H.append("<p>The results so far answer whether blitzing paid on average and in broad groups. A defensive coordinator needs one answer per call: in this situation, against this quarterback, lean blitz or not? "
+         "The matrix below crosses the seven down-and-distance situations with the five quarterback archetypes of Section 4.2. "
+         "One model on all dropbacks gives each of the 35 cells its own blitz term (one blitz definition; offense-season, defense-season and situation-cell fixed effects; yards to go; standard errors clustered by game). "
+         "Because many cells are thin, each cell's edge is pulled toward its situation's edge in proportion to its noise (empirical Bayes): "
+         f"the spread of true cell edges around their situation is estimated at {V('dm.tau', np.sqrt(dmm.tau2.iloc[0]), 'f3')} EPA per dropback (DerSimonian-Laird), so a cell with a standard error of that size keeps half its own estimate. "
+         "The lean is blitz if the stabilized edge is above +0.02 EPA per dropback, don't blitz if below -0.02, and mix in between. "
+         "A lean is marked firm (*) only if the cell's own p-value passes a 10% Benjamini-Hochberg false discovery rate across the 35 cells. "
+         "The threshold of 0.02, about two-thirds of the overall edge, is a judgment call; the interactive version shows every cell's numbers so a reader can apply another.</p>")
+SHORTA = ["Pocket, quick release", "Pocket, holds the ball", "Mobile, quick release", "Mobile, extends plays", "Backup / low volume"]
+rows = []
+for s_ in SITS[1:]:
+    cells_ = [s_]
+    for a_ in ARCH:
+        x = dmm.loc[(s_, a_)]
+        k = f"dm.{s_}.{a_}"
+        if x.certainty == "Too few plays":
+            cells_.append(f"Too few plays ({e3(f'{k}.shrunk', x.shrunk_edge)})")
+        else:
+            cells_.append(f"{x.lean} {e3(f'{k}.shrunk', x.shrunk_edge)}{' *' if x.certainty == 'Firm' else ''}")
+    rows.append(cells_)
+H.append(table(["Situation"] + SHORTA, rows))
+_nf = int((dmm.certainty == "Firm").sum())
+_firm = dmm[dmm.certainty == "Firm"]
+assert set(_firm.index.get_level_values(1)) == {"Backup / low volume"}
+assert dmm.loc[("1st down", "Pocket passer, quick release")].lean == "Mix" and (dmm.xs("2nd & 7+", level=0).lean[:4] == "Mix").all()
+H.append(f"<p>Cells show the lean and the stabilized edge in EPA per dropback; * marks a firm lean. The table reads the way Sections 3 and 4 suggest. Blitzing leans positive on first down and on third down against most quarterbacks, "
+         f"is close to even on second and long, and is strongest against backups and low-volume passers, the only group with firm cells ({V('dm.firm', _nf, 'int')} of 35). "
+         f"Against quick-release pocket passers, first-down blitzes come out even ({e3('dm.1st down.Pocket passer, quick release.shrunk', dmm.loc[('1st down', 'Pocket passer, quick release')].shrunk_edge)}), "
+         f"while against pocket passers who hold the ball they lean blitz ({e3('dm.1st down.Pocket passer, holds the ball.shrunk', dmm.loc[('1st down', 'Pocket passer, holds the ball')].shrunk_edge)}). "
+         "Every other lean is suggestive, consistent with Section 6.5: the matrix says where the evidence points, not what is proven.</p>")
+H.append(f"<p>The {a('interactive version', 'https://claude.ai/artifact/EH6sFDu15CphstfQco25jN')} shows every cell's edge, confidence interval, sack, pressure, big-play and conversion rates. It also filters by the offense's formation (under center, shotgun or pistol, empty) and by score (offense trailing by 9+, within 8, leading by 9+). "
+         "Each filtered cell is pulled toward the main matrix's stabilized cell, with the spread of true departures estimated once over all filtered cells. "
+         f"That spread is {V('dm.tau_f', np.sqrt(dmf.tau2.iloc[0]), 'f3')}: no formation or score filter moves cells by more than noise would, so the filtered views show each look's own numbers while the leans stay with the main matrix. "
+         "That fits Section 3.5, where formation adds little once the rest of the look is known.</p>")
 
 SECTION[0] = "Appendix A. Data"
 H.append("<h2>Appendix A. Data and sample construction</h2>")

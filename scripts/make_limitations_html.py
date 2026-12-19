@@ -115,6 +115,9 @@ rows = [
     ["Many comparisons", "Moderate", "Situation-by-look cells",
      "Dozens of cells; about 1 in 20 will look significant at 5% by chance.", "Main hypotheses stated in the theory section; shrinkage for team cells.",
      "Benjamini-Hochberg and Holm corrections over the 29 subgroup tests (paper 6.5): 6 have p < 0.05, only the baseline joint-model edge passes a 10% false discovery rate, none passes at 5% or Holm. Subgroup results are reported as suggestive."],
+    ["Decision matrix leans are mostly suggestive", "Moderate", "Section 7 of the paper and the interactive call sheet",
+     "Only 3 of 35 situation-by-archetype cells (all against backups) pass a 10% false discovery rate; the +/-0.02 EPA lean threshold is a judgment call; formation and score filters add no detectable signal beyond noise.",
+     "Thin cells are shrunk toward their situation (empirical Bayes); firm and suggestive cells are marked; every cell shows its own estimate and interval.", "Re-estimate as 2026-2027 data arrive; a coordinator-specific version would need team-level data that is too noisy today."],
     ["Team-level results are noisy", "Moderate", "Team tables and any team-specific claim",
      "Single-season team edges have standard errors of 0.09-0.15 EPA; shrinking toward the league value pulls them all the way back in 44 of 77 cells.",
      "Shrinkage reported; team claims avoided.", "Pooling by defensive coordinator not done."],
@@ -179,7 +182,7 @@ H.append(table(HDR, rows))
 H.append("<h2>6. How far the checking goes</h2>")
 rows = [
     ["Same author for analysis and checks", "Major", "Confidence in every number",
-     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 1,022 paper numbers and 52 quarterback labels with separate code (1,074 of 1,074 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
+     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 1,060 paper numbers and 52 quarterback labels with separate code (1,112 of 1,112 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
      "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (27.1% blitz rate, +0.024 edge) with their own code."],
     ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
      "Some background sources were read from search-result text rather than opened; one (Burke 2008) could not be opened. Every source cited in the paper draft has now been opened (the last five on December 19, 2026).", "Status of each source in the fact-check log.", "Open the remaining 'Indexed' background sources (not cited in the paper) if they are used."],

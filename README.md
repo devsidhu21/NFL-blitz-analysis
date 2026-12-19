@@ -33,10 +33,11 @@ All figures are for 2016 through November 26, 2026, regular season and playoffs,
 | `scripts/harmonize_definitions.py` | Translates Next Gen Stats counts onto FTN's definition. Produces the translation table, stability checks, eras, season trend, situations and the who-rushes check. |
 | `scripts/offense_response.py` | The offense's side of the game: whether the run-play flag tracks blitz calls, run or pass against blitz or no blitz (2017–2019), pass designs (2022–2026), whether each side responds to the other's earlier-game tendencies, and man vs zone (2023–2025). Needs `out/bdb2020/run_outcomes_joined.csv` from the run-play scripts. |
 | `scripts/equilibrium_tests.py` | Propensity weighting (paper 4.7) and the further equilibrium tests of Section 6: third down with conversions, sacks and big plays beside EPA; serial correlation and predictability of blitz calls; an out-of-sample check (cells picked on 2016-2023, checked on 2024-2026); win probability late in close games. |
+| `scripts/decision_matrix.py` | The Section 7 decision matrix: blitz edge by situation and quarterback archetype, for every formation and score filter, with empirical-Bayes shrinkage, a blitz / mix / don't-blitz lean and a false-discovery-rate check. Writes the data for the interactive call sheet. |
 | `scripts/tendency_design.py` | An instrument based on blitz tendency, kept for the record. It fails its own validation and is not used in the paper. |
 | **Checks** | |
 | `scripts/verify_independent.py` | Recomputes the research-notes tables from the raw files with separate code (217 checks). |
-| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,074 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
+| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,112 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
 | `scripts/make_notebook.py` | Packages the fact-checker as a self-contained notebook. |
 | **Reports** | |
 | `scripts/make_paper_html.py` | Writes the paper draft and the registry of every number in it (`out/paper_claims.csv`). |
@@ -70,6 +71,7 @@ python run_blitz/bdb2020_snapshot_blitz.py
 python run_blitz/bdb2020_run_blitz_outcomes.py   # out/bdb2020/run_outcomes_joined.csv
 python scripts/offense_response.py          # out/offense/*.csv
 python scripts/equilibrium_tests.py         # out/eq/*.csv (propensity weighting, Section 6 tests)
+python scripts/decision_matrix.py           # out/decision/*.csv, matrix.json (Section 7 decision matrix)
 
 python scripts/make_paper_html.py           # out/paper_draft.html, out/paper_claims.csv
 (cd out && BDB2020_TRAIN=../data/bdb2020/train.csv python ../scripts/factcheck_paper.py paper_claims.csv paper_claims_qb_examples.csv)
@@ -101,7 +103,7 @@ nflverse rebuilds play-by-play when its EPA model changes. After such a rebuild,
 
 ## Fact-checking
 
-Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 19, 2026) matched all 1,074 numbers and labels (1,022 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
+Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 19, 2026) matched all 1,112 numbers and labels (1,060 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
 
 ## Main limitations
 
