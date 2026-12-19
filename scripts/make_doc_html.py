@@ -151,7 +151,7 @@ def main():
     H.append("<p>Testable predictions:</p><ol>"
              "<li>Within each down-and-distance situation, EPA allowed when blitzing equals EPA allowed when not blitzing (blitz edge = 0).</li>"
              "<li>Across teams in the same situation, a team's blitz rate should be unrelated to its blitz edge. A positive relation suggests some defenses have better blitz packages (heterogeneous skill); a negative one suggests diminishing returns to blitzing more.</li>"
-             "<li>Blitz calls should not be predictable from pre-snap information or from the previous play (serial independence). This is a next step; it needs a model of blitz probability.</li></ol>")
+             "<li>Blitz calls should not be predictable from pre-snap information or from the previous play (serial independence). The paper (Section 6.2) tests this: calls streak within games and are moderately predictable, but predictable blitzes paid no less.</li></ol>")
     H.append("<p>Choice of payoff matters. Mean EPA is the default, but first-down rate is the natural payoff on 3rd and 4th down, success rate captures early-down efficiency, and win probability added matters late in close games, where a defense may prefer lower variance even at a cost in mean EPA. The data tables report all four.</p>")
 
     # ---- Data
@@ -454,16 +454,14 @@ def main():
 
     # ---- Next steps
     H.append("<h2>Next steps for the paper</h2><ol>"
-             "<li>Model blitz probability from pre-snap information (down, distance, personnel, formation, score, time) for each defense, then test whether offenses do better against predictable blitzes (prediction 3).</li>"
-             "<li>Test serial correlation in blitz calls within drives, following Kovash and Levitt.</li>"
+             "<li>Done in the paper (December 19, 2026): predictability and serial correlation (6.2), out of sample (6.3), win probability late in close games (6.4), many-comparisons corrections (6.5), propensity weighting (4.7) and third-down conversion beside EPA (6.1).</li>"
              "<li>Pool team results by defensive coordinator (for example Flores 2023-2026) to get stable team-level blitz edges.</li>"
-             "<li>Propensity weighting: model each play's probability of a blitz from pre-snap information and reweight so blitzes and non-blitzes look alike before comparing them (a further check on selection beyond the quarterback controls).</li>"
-             "<li>Use win probability added as the payoff for 4th-quarter and two-minute situations.</li>"
+             "<li>Split the win-probability check by two-minute situations once more seasons are in.</li>"
              "<li>Look for run-blitz data (tracking data from the Big Data Bowl, or a charting source that marks blitzes on runs) to cover the run side of the game.</li></ol>")
 
     # ---- Fact-check
     H.append("<h2>How these numbers were checked</h2><ul>"
-             "<li>Every number in this doc was produced by code from the nflverse files, not typed by hand. A second, separately written script (verify_independent.py, in this folder) re-read the raw files and recomputed 217 of the quoted values across 2016-2026: all 217 matched (re-run November 28, 2026 after the quarterback analysis was added).</li><li>Every number printed in the paper draft (829 numbers, plus 50 quarterback-season labels) is recomputed from the raw data by factcheck_paper.py, written separately from the analysis code: 879 of 879 matched. The fact-check notebook in this folder runs that check in Google Colab with no setup; the fact-check log explains how to use it.</li>"
+             "<li>Every number in this doc was produced by code from the nflverse files, not typed by hand. A second, separately written script (verify_independent.py, in this folder) re-read the raw files and recomputed 217 of the quoted values across 2016-2026: all 217 matched (re-run November 28, 2026 after the quarterback analysis was added).</li><li>Every number printed in the paper draft (1,025 numbers, plus 52 quarterback-season labels) is recomputed from the raw data by factcheck_paper.py, written separately from the analysis code: 1,077 of 1,077 matched (December 19, 2026). The fact-check notebook in this folder runs that check in Google Colab with no setup; the fact-check log explains how to use it.</li>"
              "<li>Team blitz rates were checked against FTN's published 2023 and 2024 rates and Opta's 2026 rates, and the two charting sources were compared play by play on 2022 (Validation and Bridge 2022 tabs of the data tables).</li>"
              "<li>An independent analysis by another collaborator (groundwork_report.md, 2022-2025) reproduced the main league-wide results for those seasons; see the collaboration notes in this folder.</li>"
              f"<li>Every published statistic and paper cited above was re-opened at its source; the {a('nfl blitz fact-check log', FACTLOG_URL)} lists each claim, its link and what was verified or corrected.</li></ul>")

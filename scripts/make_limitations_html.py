@@ -92,10 +92,11 @@ rows = [
      "Success rate, first-down rate, sacks and explosives reported alongside.", "No check with an alternative expected-points model."],
     ["Average EPA ignores risk", "Moderate", "Late-game and close-score advice",
      "A blitz widens outcomes (sacks 5.6% to 8.1%, 20+ yard plays 7.8% to 9.4%); average EPA treats a gamble and a sure thing alike.",
-     "Trade-off table in the paper.", "Win probability as the payoff in late or close games not done yet."],
+     "Trade-off table in the paper; win probability as the payoff for 4th-quarter dropbacks within 8 points (paper 6.4): blitz edge +0.12 win-probability points per dropback overall (p 0.388), +0.34 when the defense trails (p 0.047).",
+     "Trailing-defense result is one test among several and the trailing-vs-leading gap is not significant (p 0.530); two-minute situations not split out."],
     ["Success rate and EPA can disagree", "Moderate", "Third-and-long conclusions",
-     "On 3rd & 10+, comparing plays at the same distance and field position in the same game, the blitz does not change the conversion rate (+0.1 points, p 0.94); its value comes from 3.3 points more sacks.",
-     "Noted; the paper should report conversion and EPA side by side for 3rd down.", "Not yet written into the paper."],
+     "On 3rd & 10+, on the one definition with the same offense in the same game, a blitz changes the conversion rate by -0.2 points (p 0.845) while sacks rise 5.4 points; on no third-down distance does it lower conversions significantly.",
+     "Paper 6.1 reports EPA, conversion, sacks and big plays side by side for each third-down distance.", "The third-and-long edge is in the quality of the stop, not in getting off the field; whether staffs should value it depends on the payoff they use."],
 ]
 H.append(table(HDR, rows))
 
@@ -105,15 +106,15 @@ rows = [
     ["Defenses choose when to blitz", "Major", "Interpreting the edge as 'blitz more'",
      "Defenses blitz mobile quarterbacks who extend plays 4.1 points more than quick-release pocket passers in the same situation, so selection exists.",
      "Controls for situation cells, offense- and defense-season, quarterback-season, and same offense in the same game: the edge stays +0.028.",
-     "Selection on what the defense sees before each snap (protection, alignment, a tell) cannot be removed with this data. A predictability model and propensity weighting are planned."],
+     "Propensity weighting on pre-snap information (paper 4.7) gives +0.029 (unweighted +0.022). Selection on what the defense sees before each snap and is not in the data (protection, alignment, a tell) cannot be removed."],
     ["A positive edge does not mean more blitzing would keep paying", "Major", "Policy advice",
      "In equilibrium the offense adjusts: more blitzing invites more blitz-beaters.", "Paper frames results as near-equilibrium with a small gap.",
-     "Out-of-sample test (pick situations on 2016-2023, check 2024-2026) not done."],
+     "Out-of-sample test (paper 6.3): the one cell picked on 2016-2023 (1st down, within 8) kept an edge of +0.027 in 2024-2026 (CI -0.015 to +0.070), about half its training size, as blitz rates rose. Three test seasons cannot separate shrinkage from noise."],
     ["The offense's play is not fixed", "Moderate", "Break-even test; run/pass comparisons",
      "Quarterbacks change plays at the line after seeing the defense, so play type partly depends on the defense's look.", "Assumption stated.", "Size unknown."],
     ["Many comparisons", "Moderate", "Situation-by-look cells",
      "Dozens of cells; about 1 in 20 will look significant at 5% by chance.", "Main hypotheses stated in the theory section; shrinkage for team cells.",
-     "Formal multiple-testing correction not applied yet."],
+     "Benjamini-Hochberg and Holm corrections over the 29 subgroup tests (paper 6.5): 6 have p < 0.05, only the baseline joint-model edge passes a 10% false discovery rate, none passes at 5% or Holm. Subgroup results are reported as suggestive."],
     ["Team-level results are noisy", "Moderate", "Team tables and any team-specific claim",
      "Single-season team edges have standard errors of 0.09-0.15 EPA; shrinking toward the league value pulls them all the way back in 44 of 77 cells.",
      "Shrinkage reported; team claims avoided.", "Pooling by defensive coordinator not done."],
@@ -169,7 +170,8 @@ rows = [
     ["Joint model is linear with few interactions", "Moderate", "Section 3.5 of the paper",
      "Formation, personnel and package effects are added, not combined; heavy personnel's change (-0.072) is just short of significance (p 0.053).", "Reported with standard errors.", "No richer model tested."],
     ["Equilibrium test is cross-team only", "Moderate", "Equilibrium section of the notes",
-     "Correlation between team blitz rate and blitz edge (+0.18 on 3rd & 10+) is a weak test.", "Reported as weak.", "Predictability and serial-correlation tests planned."],
+     "Correlation between team blitz rate and blitz edge (+0.18 on 3rd & 10+) is a weak test.", "Reported as weak; paper 6.2 adds serial-correlation and predictability tests: calls streak within games (well beyond a shuffled placebo) and are moderately predictable (AUC 0.666), but predictable blitzes paid no less.",
+     "Predictability is measured with public pre-snap information only; what offenses actually read at the line is not in the data."],
 ]
 H.append(table(HDR, rows))
 
@@ -177,7 +179,7 @@ H.append(table(HDR, rows))
 H.append("<h2>6. How far the checking goes</h2>")
 rows = [
     ["Same author for analysis and checks", "Major", "Confidence in every number",
-     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 858 paper numbers and 52 quarterback labels with separate code (910 of 910 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
+     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 1,025 paper numbers and 52 quarterback labels with separate code (1,077 of 1,077 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
      "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (27.1% blitz rate, +0.024 edge) with their own code."],
     ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
      "Some background sources were read from search-result text rather than opened; one (Burke 2008) could not be opened. Every source cited in the paper draft has now been opened (the last five on December 19, 2026).", "Status of each source in the fact-check log.", "Open the remaining 'Indexed' background sources (not cited in the paper) if they are used."],
@@ -206,10 +208,7 @@ H.append("<h2>8. Data use and attribution</h2><ul>"
 # ---------------- 9. priorities
 H.append("<h2>9. What would close the biggest gaps</h2><ol>"
          "<li>Chart a random sample of about 600 early-down runs from 2025 All-22 film, plus about 150 passes to check the charting against FTN.</li>"
-         "<li>Model blitz predictability and test whether surprise blitzes beat predictable ones; add propensity weighting.</li>"
-         "<li>Out-of-sample check: choose under-blitzed situations on 2016-2023, test on 2024-2026.</li>"
-         "<li>Win probability as the payoff for late and close games.</li>"
-         "<li>Correct for multiple comparisons on the situation-by-look tables.</li>"
+         "<li>Re-run the out-of-sample check when 2026 is complete and again after 2027, so the test period is long enough to tell shrinkage from noise.</li>"
          "<li>Have someone outside the project rebuild the two headline numbers from the raw files.</li></ol>")
 
 open(f"{_OUT}/limitations.html", "w").write("<html><head><meta charset='utf-8'></head><body style='font-family:Arial;font-size:11pt'>" + "\n".join(H) + "</body></html>")
