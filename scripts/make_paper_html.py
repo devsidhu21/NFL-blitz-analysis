@@ -189,7 +189,7 @@ MZ = ["No blitz, zone", "No blitz, man", "Blitz, zone", "Blitz, man"]
 
 # example QB-seasons named in the text: (passer name in play-by-play, seasons, archetype)
 EXAMPLES = [("T.Brady", range(2016, 2023), ARCH[0]), ("D.Brees", range(2016, 2021), ARCH[0]), ("T.Tagovailoa", range(2020, 2026), ARCH[0]),
-            ("P.Mahomes", range(2018, 2026), ARCH[1]), ("C.Stroud", range(2023, 2027), ARCH[1]), ("K.Murray", range(2019, 2026), ARCH[2]),
+            ("P.Mahomes", range(2018, 2026), ARCH[1]), ("C.Stroud", range(2023, 2027), ARCH[1]), ("K.Murray", range(2019, 2024), ARCH[2]),
             ("L.Jackson", range(2018, 2026), ARCH[3]), ("J.Allen", range(2018, 2027), ARCH[3])]
 for nm, yrs, arch in EXAMPLES:
     got = qprof[(qprof.qb_name == nm) & qprof.season.isin(list(yrs))]
@@ -537,11 +537,13 @@ H.append(f"<p>Each quarterback-season gets two measures. <b>Mobility</b> is the 
 H.append(f"<p>Fixed cut-offs make quarterbacks who sit near a line switch groups from one season to the next on small changes: "
          f"across the {V('qb.flip.pairs', qflip.consecutive_pairs, 'int')} pairs of back-to-back qualifying seasons, {pct('qb.flip.raw', qflip.flip_rate_raw)} of labels changed. "
          f"To keep that noise out of the groups, a quarterback whose mobility is within {pct('qb.buffer.mobility', qflip.buffer_mobility)} of plays of the mobility cut-off, or whose time to throw is within {V('qb.buffer.ttt', qflip.buffer_ttt_s, 'f2')} seconds of the median, "
-         f"keeps the side of that line he was on the season before (when that season also qualified). Outside those bands the label follows the season's own numbers, so real changes in style still show. "
-         f"The buffer uses only earlier seasons. It changes {V('qb.flip.held', qflip.seasons_held_by_buffer, 'int')} quarterback-season labels and lowers the share that change from one season to the next to {pct('qb.flip.buffered', qflip.flip_rate_buffered)}. "
+         f"keeps the side of that line he was on the season before (when that season also qualified). "
+         f"If his numbers put him on the other side of the line for a second straight season, he switches, so a quarterback whose style has really shifted is not held on his old side. "
+         "Outside those bands the label always follows the season's own numbers. "
+         f"The buffer uses only earlier seasons and holds any label for at most one season. It changes {V('qb.flip.held', qflip.seasons_held_by_buffer, 'int')} quarterback-season labels and lowers the share that change from one season to the next to {pct('qb.flip.buffered', qflip.flip_rate_buffered)}. "
          "Section 4.6 also drops the groups altogether and uses mobility and time to throw as continuous measures, which no cut-off can affect.</p>")
 H.append("<p>The labels match how these quarterbacks are usually described. Tom Brady (2016-2022), Drew Brees (2016-2020) and Tua Tagovailoa (2020-2025) are quick-release pocket passers in every season; "
-         "Patrick Mahomes (2018-2025) and C.J. Stroud (2023-2026) are pocket passers who hold the ball; Kyler Murray (2019-2025) is mobile with a quick release; "
+         "Patrick Mahomes (2018-2025) and C.J. Stroud (2023-2026) are pocket passers who hold the ball; Kyler Murray (2019-2023) is mobile with a quick release; "
          "Lamar Jackson (2018-2025) and Josh Allen (2018-2026) are mobile quarterbacks who extend plays. "
          f"As an outside check on the release-speed input, Next Gen Stats' 2023 time to throw for Tagovailoa in our data, {V('qb.check.tua_2023_ttt', qprof[(qprof.qb_name == 'T.Tagovailoa') & (qprof.season == 2023)].ttt.iloc[0], 'f2')} seconds, matches the fastest-in-the-league figure ESPN reported ({a('ESPN', SRC['espn_tua'])}).</p>")
 H.append("<h3>4.3 Do defenses blitz some quarterbacks more?</h3>")

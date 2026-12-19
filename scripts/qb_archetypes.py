@@ -73,8 +73,10 @@ prof["quick_raw"] = prof.ttt < ttt_cut
 
 # Buffer against label flipping: a quarterback whose measure lands within a fixed distance of the cut-off
 # (BUF_MOB of mobility, BUF_TTT seconds of time to throw) keeps the side he was on in his previous season,
-# when that previous season (the season before) was also a qualifying season. Outside the band, or with no
-# qualifying season just before, the label follows this season's numbers. Only past seasons are used.
+# when that previous season (the season before) was also a qualifying season. If his own numbers put him on
+# the other side for a second straight season, he switches (so a real shift is not held off indefinitely).
+# Outside the band, or with no qualifying season just before, the label follows this season's numbers.
+# Only past seasons are used.
 BUF_MOB, BUF_TTT = 0.015, 0.05
 prof = prof.sort_values(["qb_id", "season"]).reset_index(drop=True)
 qualifies = (prof.dropbacks >= 150) & prof.ttt.notna()
@@ -82,15 +84,17 @@ prof["mobile"], prof["quick"] = prof.mobile_raw.copy(), prof.quick_raw.copy()
 last = {}
 for i in prof.index[qualifies]:
     r = prof.loc[i]
-    m_, q_ = bool(r.mobile_raw), bool(r.quick_raw)
+    raw = [bool(r.mobile_raw), bool(r.quick_raw)]
+    near = [abs(r.mobility - mob_cut) < BUF_MOB, abs(r.ttt - ttt_cut) < BUF_TTT]
+    side, held = raw[:], [False, False]
     prev = last.get(r.qb_id)
     if prev is not None and prev[0] == r.season - 1:
-        if abs(r.mobility - mob_cut) < BUF_MOB:
-            m_ = prev[1]
-        if abs(r.ttt - ttt_cut) < BUF_TTT:
-            q_ = prev[2]
-    prof.loc[i, ["mobile", "quick"]] = [m_, q_]
-    last[r.qb_id] = (r.season, m_, q_)
+        for k in range(2):
+            # inside the band and on the other side from last season: hold, unless last season was already held
+            if near[k] and raw[k] != prev[1][k] and not prev[2][k]:
+                side[k], held[k] = prev[1][k], True
+    prof.loc[i, ["mobile", "quick"]] = side
+    last[r.qb_id] = (r.season, side, held)
 prof["mobile"], prof["quick"] = prof.mobile.astype(bool), prof.quick.astype(bool)
 
 

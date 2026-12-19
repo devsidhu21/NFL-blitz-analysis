@@ -342,18 +342,20 @@ def arch_of(mob, quick):
 
 prof["arch_raw"] = arch_of(is_mob, is_quick)
 # buffer: within 1.5 points of the mobility cut or 0.05 s of the time-to-throw cut, a quarterback keeps the side
-# he was on in the season just before, if that season also qualified (recomputed here season by season)
+# he was on in the season just before, if that season also qualified; a second straight season on the other
+# side switches him (recomputed here season by season)
 ok = ((prof.dropbacks >= 150) & prof.ttt.notna()).to_numpy()
-side_m, side_q = is_mob.to_numpy().copy(), is_quick.to_numpy().copy()
+raw_m, raw_q = is_mob.to_numpy().copy(), is_quick.to_numpy().copy()
+side_m, side_q = raw_m.copy(), raw_q.copy()
 pos = {}
 for season in sorted(prof.season.unique()):
     for j in np.flatnonzero((prof.season == season).to_numpy() & ok):
         pid = prof.pid.iat[j]
         k = pos.get((season - 1, pid))
         if k is not None:
-            if abs(prof.mobility.iat[j] - mob_cut) < 0.015:
+            if abs(prof.mobility.iat[j] - mob_cut) < 0.015 and raw_m[j] != side_m[k] and side_m[k] == raw_m[k]:
                 side_m[j] = side_m[k]
-            if abs(prof.ttt.iat[j] - ttt_med) < 0.05:
+            if abs(prof.ttt.iat[j] - ttt_med) < 0.05 and raw_q[j] != side_q[k] and side_q[k] == raw_q[k]:
                 side_q[j] = side_q[k]
         pos[(season, pid)] = j
 prof["arch"] = arch_of(side_m, side_q)
