@@ -209,7 +209,7 @@ SRC = {
     "sharp21": "https://www.sharpfootballanalysis.com/?p=44407",
     "defector": "https://defector.com/blitzing-is-more-common-because-formations-are-becoming-tighter",
     "kl": "https://www.nber.org/papers/w15347",
-    "clg": "https://econpapers.repec.org/RePEc:aea:aecrev:v:92:y:2002:i:4:p:1138-1151",
+    "clg": "https://www.aeaweb.org/articles?id=10.1257/00028280260344678",
     "bundrick": "https://atu.edu/business/jbao/spring2024/01%20Bundrick.pdf",
     "nflreadr_part": "https://nflreadr.nflverse.com/reference/load_participation.html",
     "nflreadr_ftn": "https://rdrr.io/cran/nflreadr/man/load_ftn_charting.html",
@@ -753,7 +753,7 @@ H.append("<h3>5.6 Limits and next steps</h3><ul>"
 SECTION[0] = "Sources"
 H.append("<h2>Sources cited in this draft</h2><ul>")
 for lab, key in [("Opta Analyst, Matt Becker (Nov 11, 2026)", "opta"), ("FTN, 2024 Blitz Rates: The Blitz is Back!", "ftn"), ("PFF, team blitzing signature stats", "pff_def"),
-                 ("Sports Info Solutions, Brian Flores The Bogeyman (Oct 31, 2024)", "sis"),
+                 ("Sports Info Solutions, Brad Beatson, Brian Flores The Bogeyman (Oct 31, 2024)", "sis"),
                  ("PFF, Diante Lee, How NFL defenses attacked five-man protections in 2021 (Feb 25, 2022)", "pff_lee"),
                  ("Grantland, Chris B. Brown, NFL Strategy: Beating the Blitz (Sep 20, 2011)", "brown11"),
                  ("Bleacher Report, Matt Bowen, NFL 101: Breaking Down the Basics of the Zone Blitz (June 2014)", "bowen14"),

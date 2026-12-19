@@ -180,7 +180,7 @@ rows = [
      f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 858 paper numbers and 52 quarterback labels with separate code (910 of 910 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
      "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (27.1% blitz rate, +0.024 edge) with their own code."],
     ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
-     "Some sources were read from search-result text rather than opened; one (Burke 2008) could not be opened.", "Status of each source in the fact-check log.", "Open the 'Indexed' sources directly."],
+     "Some background sources were read from search-result text rather than opened; one (Burke 2008) could not be opened. Every source cited in the paper draft has now been opened (the last five on December 19, 2026).", "Status of each source in the fact-check log.", "Open the remaining 'Indexed' background sources (not cited in the paper) if they are used."],
     ["Simulated-data testing", "Moderate", "Run-blitz detection notebook",
      "Tested end to end on simulated data built to the dataset's format; real data will be noisier.", "Built-in checks (pass-play accuracy, play action, run vs pass rates, validation of the payoff estimate on passes).", "Not run on real full-play data."],
 ]
