@@ -235,39 +235,27 @@ SRC = {
 
 H = []
 H.append("<h1>When to Send Pressure: The Game Theory of Blitzing in the NFL by Down, Distance, Personnel, Formation and Quarterback</h1>")
-H.append("<p><i>Working draft, December 19, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests and the data. "
-         "Further equilibrium tests (Section 6) and the data appendix are new in this draft; the decision tool will follow. Numbers come from the "
+H.append("<p><i>Working draft, December 19, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests, a decision matrix for the play caller and the data. "
+         "Further equilibrium tests (Section 6), a decision matrix (Section 7) and the data appendix are new in this draft. Numbers come from the "
          f"{a('nfl blitz data tables', SHEET_URL)} and are checked in the {a('nfl blitz fact-check log', FACTLOG_URL)}; see the {a('nfl blitz research', NOTES_URL)} notes for full tables. "
          "Every number in this draft is listed, with how to recompute it, in the fact-check notebook described in the log.</i></p>")
 
 # ---------- Abstract ----------
 SECTION[0] = "Abstract"
 H.append("<h2>Abstract</h2>")
+_one = deras.loc["one"]
 H.append(
-    "<p>On every passing down, a defensive coordinator decides whether to blitz, sending five or more pass rushers, or to rush four or fewer and keep more defenders in coverage, "
-    "without knowing what the offense has called. Game theory predicts that if both sides play optimally, the defense will mix its calls so that blitzing and not blitzing give up the same expected points in each situation. "
-    f"We test that prediction on {V('all.n', N, 'int')} NFL dropbacks from 2016 through November 26, 2026, using play-level pass-rusher counts from NFL Next Gen Stats (2016-2021) and FTN Data (2022-2026), with Next Gen Stats' counts translated onto FTN's definition using the 2022 season both providers charted. "
-    f"On that one definition, defenses blitzed on {pct('def.era.one.rate', deras.loc['one'].blitz_rate)} of dropbacks. With controls for offense, defense, field position, score and quarter, blitzes gave up fewer expected points than non-blitzes: "
-    f"the blitz edge is {e3('def.era.one.edge', deras.loc['one'].edge)} EPA per dropback (95% CI {e3('def.era.one.ci_low', deras.loc['one'].ci_low)} to {e3('def.era.one.ci_high', deras.loc['one'].ci_high)}), "
-    "a small edge concentrated on first down and on third down with ten or more yards to go. "
-    f"Among the common offensive looks, blitzing paid most when the quarterback was under center (edge {e3('formation_all.Under center.edge', form.loc['Under center'].blitz_edge)} EPA per play) and against play action ({e3('feature.Play action.edge', fy('Play action').blitz_edge)}), and least against screens ({e3('feature.Screen.edge', fy('Screen').blitz_edge)}). "
-    f"Simulated pressures, four-man rushes that include a linebacker or defensive back, allowed {e3('rush_type.sim.epa', rt.loc['4 w/ blitzer (sim pressure)'].epa)} EPA per dropback in 2022-2025, "
-    f"against {e3('rush_type.std4.epa', rt.loc['4-man (standard)'].epa)} for standard four-man rushes and {e3('rush_type.five.epa', rt.loc['5-man blitz'].epa)} for five-man blitzes, while matching the five-man blitz's pressure rate. "
-    f"With controls for offense, defense and situation, simulated pressures gave up {V('rush_model.a.sim.fewer', rtx('a', 'sim').epa_vs_baseline, 'less3')} fewer EPA per dropback than standard four-man rushes, against {V('rush_model.a.five.fewer', rtx('a', 'five').epa_vs_baseline, 'less3')} fewer for five-man blitzes: "
-    "in these seasons, which players rushed mattered at least as much as how many, though the simulated-pressure and five-man estimates do not differ significantly. "
-    f"Blitzes push outcomes toward both extremes: in 2016-2025, pressure rose from {pct('s10.pressure_no_blitz', pres_n)} to {pct('s10.pressure_blitz', pres_b)} of dropbacks and sacks from {pct('s10.sack_no_blitz', sack_n)} to {pct('s10.sack_blitz', sack_b)}, but plays of 20+ yards also rose, from {pct('s10.explosive_no_blitz', exp_n)} to {pct('s10.explosive_blitz', exp_b)}. "
-    f"Defenses also choose whom to blitz: in the same situation, they blitzed mobile quarterbacks who extend plays {V('qb.sel.base.Mobile, extends plays', qsel.loc['Mobile, extends plays'].Estimate, 'pts1')} percentage points more often than quick-release pocket passers. "
-    f"The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game (on the as-charted counts, {e3('qb.rob.c.All dropbacks.edge', qrob.loc[(SPECS[2], 'All dropbacks')].blitz_edge)} EPA per dropback). "
-    f"On the one definition, blitz rates were about {pct('def.era.ngs_translated.rate', deras.loc['ngs_translated'].blitz_rate)} from 2016 to 2021 "
-    f"and {pct('def.season.2022.rate_one', dseas.loc[2022].blitz_rate_one_definition)} in 2022 before rising to {pct('def.season.2026.rate_one', dseas.loc[2026].blitz_rate_one_definition)} in 2026, "
-    f"and the edge was smaller in 2022-2026 than in 2016-2021 ({e3('def.era.ftn.edge', deras.loc['ftn'].edge)} vs {e3('def.era.ngs_translated.edge', deras.loc['ngs_translated'].edge)}), though not significantly so. "
-    f"Counting four-man rushes that include a linebacker or defensive back as blitzes, as PFF does, leaves the edge positive ({e3('def.who.who.edge', dwho.loc['who'].edge_all)} in 2022-2025). "
-    f"Offenses respond to defenses' tendencies the way the payoffs predict: against defenses that had blitzed 10 percentage points more often in earlier games, they called more screens "
-    f"({V('off.ant.screen.effect', oant.loc['screen'].effect_per_10_points, 'pts1')} percentage points), the one design that does better against a blitz than against no blitz, "
-    f"and less play action ({V('off.ant.pa.effect', oant.loc['pa'].effect_per_10_points, 'pts1')} points), the common design that blitzes hurt most. "
-    "On run plays, which public charting does not cover, a tracking-based flag cannot yet separate the blitz call from the play's result, so its estimates are reported as upper bounds. "
-    "Judged by expected points alone, defenses blitz slightly less often than an equilibrium would predict, though the gap is small; "
-    "because blitzes also widen the spread of outcomes, part of it may reflect defenses weighing more than expected points.</p>")
+    "<p>On every passing down, a defensive coordinator decides whether to blitz (send five or more pass rushers) without knowing the offense's call. "
+    "If both sides play optimally, blitzing and not blitzing should give up the same expected points. "
+    f"We test this on {V('all.n', N, 'int')} NFL dropbacks from 2016 through November 26, 2026, putting Next Gen Stats' (2016-2021) and FTN's (2022-2026) rusher counts on one definition. "
+    f"Defenses blitzed on {pct('def.era.one.rate', _one.blitz_rate)} of dropbacks. "
+    f"With controls for offense, defense, field position, score and quarter, blitzes gave up {V('abs.one.edge', _one.edge, 'f3')} fewer expected points per dropback "
+    f"(95% CI {V('abs.one.ci_low', _one.ci_low, 'f3')} to {V('abs.one.ci_high', _one.ci_high, 'f3')}). "
+    f"The edge holds under propensity weighting ({e3('eq.ps.edge', eqpw.weighted_edge)}) and is concentrated on first down and third-and-long, where it comes from sacks rather than fewer conversions. "
+    f"Simulated pressures, four-man rushes that include a linebacker or defensive back, gave up {V('rush_model.a.sim.fewer', rtx('a', 'sim').epa_vs_baseline, 'less3')} fewer expected points than standard four-man rushes. "
+    "Blitz calls streak within games and are moderately predictable, but predictable blitzes paid no less. "
+    "After correcting for many tests the overall edge stands, while subgroup differences are suggestive. "
+    "By expected points, defenses blitz slightly less than equilibrium predicts; because blitzes widen the spread of outcomes, part of that gap may reflect defenses weighing risk.</p>")
 
 # ---------- 1. Definitions ----------
 SECTION[0] = "1. Definitions"
@@ -909,6 +897,46 @@ H.append("<h3>6.6 What the further tests add</h3><ul>"
          "<li>The one situation picked on 2016-2023 kept a positive edge in 2024-2026 at about half the size, while defenses blitzed more everywhere: the pattern expected as play moves toward equilibrium.</li>"
          "<li>Late in close games, blitzing paid about as well as not blitzing in win probability, a little better for trailing defenses.</li>"
          "<li>After correcting for many tests, the overall edge stands, but no single subgroup difference is established on its own; the subgroup results show where the evidence points.</li></ul>")
+
+SECTION[0] = "7. Decision matrix"
+DM = pd.read_csv(f"{OUT}/decision/matrix_long.csv")
+dmm = DM[(DM.formation == "All") & (DM.score == "All")].set_index(["situation", "archetype"])
+dmf = DM[~((DM.formation == "All") & (DM.score == "All"))]
+H.append("<h2>7. A decision matrix for the play caller</h2>")
+H.append("<p>The results so far answer whether blitzing paid on average and in broad groups. A defensive coordinator needs one answer per call: in this situation, against this quarterback, lean blitz or not? "
+         "The matrix below crosses the seven down-and-distance situations with the five quarterback archetypes of Section 4.2. "
+         "One model on all dropbacks gives each of the 35 cells its own blitz term (one blitz definition; offense-season, defense-season and situation-cell fixed effects; yards to go; standard errors clustered by game). "
+         "Because many cells are thin, each cell's edge is pulled toward its situation's edge in proportion to its noise (empirical Bayes): "
+         f"the spread of true cell edges around their situation is estimated at {V('dm.tau', np.sqrt(dmm.tau2.iloc[0]), 'f3')} EPA per dropback (DerSimonian-Laird), so a cell with a standard error of that size keeps half its own estimate. "
+         "The lean is blitz if the stabilized edge is above +0.02 EPA per dropback, don't blitz if below -0.02, and mix in between. "
+         "A lean is marked firm (*) only if the cell's own p-value passes a 10% Benjamini-Hochberg false discovery rate across the 35 cells. "
+         "The threshold of 0.02, about two-thirds of the overall edge, is a judgment call; the interactive version shows every cell's numbers so a reader can apply another.</p>")
+SHORTA = ["Pocket, quick release", "Pocket, holds the ball", "Mobile, quick release", "Mobile, extends plays", "Backup / low volume"]
+rows = []
+for s_ in SITS[1:]:
+    cells_ = [s_]
+    for a_ in ARCH:
+        x = dmm.loc[(s_, a_)]
+        k = f"dm.{s_}.{a_}"
+        if x.certainty == "Too few plays":
+            cells_.append(f"Too few plays ({e3(f'{k}.shrunk', x.shrunk_edge)})")
+        else:
+            cells_.append(f"{x.lean} {e3(f'{k}.shrunk', x.shrunk_edge)}{' *' if x.certainty == 'Firm' else ''}")
+    rows.append(cells_)
+H.append(table(["Situation"] + SHORTA, rows))
+_nf = int((dmm.certainty == "Firm").sum())
+_firm = dmm[dmm.certainty == "Firm"]
+assert set(_firm.index.get_level_values(1)) == {"Backup / low volume"}
+assert dmm.loc[("1st down", "Pocket passer, quick release")].lean == "Mix" and (dmm.xs("2nd & 7+", level=0).lean[:4] == "Mix").all()
+H.append(f"<p>Cells show the lean and the stabilized edge in EPA per dropback; * marks a firm lean. The table reads the way Sections 3 and 4 suggest. Blitzing leans positive on first down and on third down against most quarterbacks, "
+         f"is close to even on second and long, and is strongest against backups and low-volume passers, the only group with firm cells ({V('dm.firm', _nf, 'int')} of 35). "
+         f"Against quick-release pocket passers, first-down blitzes come out even ({e3('dm.1st down.Pocket passer, quick release.shrunk', dmm.loc[('1st down', 'Pocket passer, quick release')].shrunk_edge)}), "
+         f"while against pocket passers who hold the ball they lean blitz ({e3('dm.1st down.Pocket passer, holds the ball.shrunk', dmm.loc[('1st down', 'Pocket passer, holds the ball')].shrunk_edge)}). "
+         "Every other lean is suggestive, consistent with Section 6.5: the matrix says where the evidence points, not what is proven.</p>")
+H.append(f"<p>The {a('interactive version', 'https://claude.ai/artifact/EH6sFDu15CphstfQco25jN')} shows every cell's edge, confidence interval, sack, pressure, big-play and conversion rates. It also filters by the offense's formation (under center, shotgun or pistol, empty) and by score (offense trailing by 9+, within 8, leading by 9+). "
+         "Each filtered cell is pulled toward the main matrix's stabilized cell, with the spread of true departures estimated once over all filtered cells. "
+         f"That spread is {V('dm.tau_f', np.sqrt(dmf.tau2.iloc[0]), 'f3')}: no formation or score filter moves cells by more than noise would, so the filtered views show each look's own numbers while the leans stay with the main matrix. "
+         "That fits Section 3.5, where formation adds little once the rest of the look is known.</p>")
 
 SECTION[0] = "Appendix A. Data"
 H.append("<h2>Appendix A. Data and sample construction</h2>")

@@ -144,6 +144,7 @@ DEFS = [
     ("Eq - out-of-sample cells", "eq/out_of_sample_cells"),
     ("Eq - win probability", "eq/win_probability"),
     ("Eq - propensity weighting", "eq/propensity_weighting"),
+    ("Decision matrix (all views)", "decision/matrix_long"),
     ("Fact-check - paper numbers", "factcheck_report"),
 ]
 
@@ -226,6 +227,7 @@ ABOUT = [
     ["QB label buffer", "Within 1.5 points of the mobility cut-off or 0.05 s of the time-to-throw median, a QB keeps the side he was on the season before (if that season also qualified); a second straight season on the other side switches him. 'archetype' is the buffered label used throughout; 'archetype_raw' uses the cut-offs alone. 'QB - label flip rates' compares how often each changes between back-to-back seasons."],
     ["QB continuous models", "'QB - continuous models': mobility (per 5 points) and time to throw (per 0.1 s), centered on the cut-offs, instead of archetype groups; selection with defense-season + situation cell FE, edge with offense-game + situation cell FE; qualifying QB-seasons only."],
     ["Further equilibrium tests", "'Eq - ...' tabs (paper Sections 4.7 and 6, equilibrium_tests.py): third-down EPA, conversion, sack and explosive effects (one definition, offense-game + cell FE); serial correlation of each provider's own calls (defense-season or defense-game + cell FE, with a 20-shuffle placebo, seed 2026); a pre-snap logistic model of the 2022-2025 FTN call (season-out predictions) and the edge by predicted probability; situation-by-score cells picked on 2016-2023 and checked on 2024-2026; win probability added in the 4th quarter within 8 points; propensity weighting on 2016-2025 calls as charted. Edge = EPA (or WPA) without a blitz minus with one; effects on rates are blitz minus no blitz."],
+    ["Decision matrix", "'Decision matrix (all views)' (paper Section 7, decision_matrix.py): blitz edge for each situation x QB archetype cell, for every formation x score filter. shrunk_edge pulls a thin cell toward its situation (main matrix) or toward the main matrix's cell (filtered views) by empirical Bayes; lean = Blitz above +0.02, Don't blitz below -0.02, otherwise Mix; Firm = passes a 10% Benjamini-Hochberg rate within its matrix; Too few plays = under 150 expected blitzes."],
     ["QB controls", "'QB - edge with QB controls' re-estimates the blitz edge with (a) offense-season + defense-season fixed effects, (b) + QB-season fixed effects, (c) offense-game fixed effects; all with situation x field position x score x quarter cells and yards to go; standard errors clustered by game."],
     ["Limitation", "Blitzes are only charted on dropbacks, so these tables cannot show what a blitz does against a called run."],
     [""],
