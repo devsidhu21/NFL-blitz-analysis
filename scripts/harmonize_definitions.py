@@ -121,9 +121,27 @@ for lab, x in [("Count: 5+ rushers", "blitz_f"), ("Who rushes: 5+, or 4 includin
 who = pd.DataFrame(rows)
 who.to_csv(f"{OUT}/who_rushes_check.csv", index=False)
 
+# ---------- 7. rush types with controls (2022-2025, FTN): who rushes vs how many ----------
+# EPA allowed by each rush type relative to a standard four-man rush, same sample and controls as the who-rushes check.
+# The simulated-pressure-minus-five-man difference comes from the same model with the five-man blitz as the baseline.
+w["rt_sim"] = ((w.rushers == 4) & (w.n_blitzers > 0)).astype(float)
+w["rt_std4"] = ((w.rushers == 4) & (w.n_blitzers == 0)).astype(float)
+w["rt_five"] = (w.rushers == 5).astype(float)
+w["rt_six"] = (w.rushers >= 6).astype(float)
+w["rt_d8"] = (w.rushers <= 3).astype(float)
+rows = []
+for spec, fe in [("a", FE), ("c", "off_game + cell")]:
+    for base, terms in [("Standard 4-man", ["rt_sim", "rt_five", "rt_six", "rt_d8"]), ("5-man blitz", ["rt_sim", "rt_std4", "rt_six", "rt_d8"])]:
+        t = pf.feols(f"epa ~ {' + '.join(terms)} + ydstogo | {fe}", data=w, vcov={"CRV1": "game_id"}).tidy()
+        for term in terms:
+            rows.append({"spec": spec, "baseline": base, "term": term, "plays": int(w[term].sum()), "epa_vs_baseline": t.loc[term, "Estimate"],
+                         "se": t.loc[term, "Std. Error"], "p_value": t.loc[term, "Pr(>|t|)"]})
+rtm = pd.DataFrame(rows)
+rtm.to_csv(f"{OUT}/rush_type_model.csv", index=False)
+
 pd.set_option("display.width", 250)
 pd.set_option("display.max_columns", 30)
 print(mp.round(3).to_string(index=False)); print(stab.round(3).to_string(index=False))
 print(eras.round(4).to_string(index=False)); print(change.round(4).to_string(index=False))
 print(seasons.round(4).to_string(index=False)); print("corr(blitz rate, edge) across seasons:", round(cor, 2))
-print(sit_tab.round(4).to_string(index=False)); print(who.round(4).T.to_string())
+print(sit_tab.round(4).to_string(index=False)); print(who.round(4).T.to_string()); print(rtm.round(4).to_string(index=False))

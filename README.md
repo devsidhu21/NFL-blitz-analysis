@@ -10,9 +10,9 @@ Author: Devin Sidhu. Status: working paper draft, November 2026.
 
 All figures are for 2016 through November 26, 2026, regular season and playoffs, unless noted. "Blitz edge" means EPA allowed without a blitz minus EPA allowed with one, so a positive edge favors blitzing.
 
-- **Defenses blitz a little less than equilibrium play would suggest.** Defenses blitzed on 27.1% of dropbacks. Blitzes gave up 0.024 fewer expected points per dropback (95% CI 0.011 to 0.037). The edge is small and concentrated on first down and on third down with 10 or more yards to go, where it holds after controls for offense, defense, field position, score and quarter.
+- **Judged by expected points, defenses blitz a little less than equilibrium play would suggest.** Defenses blitzed on 27.1% of dropbacks. Blitzes gave up 0.024 fewer expected points per dropback (95% CI 0.011 to 0.037). The edge is small and concentrated on first down and on third down with 10 or more yards to go, where it holds after controls for offense, defense, field position, score and quarter.
 - **The offensive look matters.** Blitzing worked best against an under-center quarterback (+0.047 EPA per play) and against play action (+0.043), and worst against screens (−0.059).
-- **How pressure is disguised matters as much as how many rush.** In 2022–2025, simulated pressures (four-man rushes that include a linebacker or defensive back) allowed −0.021 EPA per dropback, against +0.031 for standard four-man rushes and +0.029 for five-man blitzes. They matched the five-man blitz's pressure rate.
+- **Who rushes matters at least as much as how many.** In 2022–2025, simulated pressures (four-man rushes that include a linebacker or defensive back) allowed −0.021 EPA per dropback, against +0.031 for standard four-man rushes and +0.029 for five-man blitzes, and matched the five-man blitz's pressure rate. With controls for offense, defense and situation, simulated pressures gave up 0.055 fewer EPA per dropback than standard four-man rushes (p = 0.013), against 0.018 fewer for five-man blitzes; the simulated-pressure vs five-man gap is not significant (p = 0.128). FTN records who rushed, not the pre-snap disguise.
 - **Blitzes widen the range of outcomes.** Pressure rises from 28.8% to 40.1% of dropbacks and sacks from 5.6% to 8.1%, but plays of 20+ yards also rise, from 7.8% to 9.4%.
 - **Quarterbacks.** In the same situation, defenses blitz mobile quarterbacks who extend plays 3.7 percentage points more often than quick-release pocket passers. The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game (+0.028).
 - **One blitz definition across all eleven seasons.** Rusher counts come from NFL Next Gen Stats for 2016–2021 and FTN Data for 2022–2026, and the two disagree on 13% of the 2022 plays both charted. Translating Next Gen Stats counts onto FTN's definition gives an edge of +0.031 (95% CI +0.014 to +0.048). On that definition, blitz rates were about 21% from 2016 through 2022, then rose to 31.1% in 2026. The edge after 2022 is smaller (+0.021 vs +0.051), but the change is not statistically significant. Counting four-man rushes with a linebacker or DB as blitzes, as PFF does, leaves the edge positive (+0.027 in 2022–2025).
@@ -35,7 +35,7 @@ All figures are for 2016 through November 26, 2026, regular season and playoffs,
 | `scripts/tendency_design.py` | An instrument based on blitz tendency, kept for the record. It fails its own validation and is not used in the paper. |
 | **Checks** | |
 | `scripts/verify_independent.py` | Recomputes the research-notes tables from the raw files with separate code (217 checks). |
-| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (848 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
+| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (879 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
 | `scripts/make_notebook.py` | Packages the fact-checker as a self-contained notebook. |
 | **Reports** | |
 | `scripts/make_paper_html.py` | Writes the paper draft and the registry of every number in it (`out/paper_claims.csv`). |
@@ -99,7 +99,7 @@ nflverse rebuilds play-by-play when its EPA model changes. After such a rebuild,
 
 ## Fact-checking
 
-Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 2, 2026) matched all 848 numbers and labels at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
+Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 14, 2026) matched all 879 numbers and labels at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
 
 ## Main limitations
 

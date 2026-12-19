@@ -5,7 +5,7 @@ What it does
      from https://github.com/nflverse/nflverse-data/releases into ./nflverse_data (skipped if already there).
   2. Rebuilds the dropback data set from scratch. This code is written separately from the analysis scripts
      (it shares no code with them) so that a mistake in one is unlikely to be repeated in the other.
-  3. Recomputes each number printed in the paper (including the one-definition translation in Sections 1.5 and 3.7-3.8, the run-play blitz flag in
+  3. Recomputes each number printed in the paper (including the controlled rush-type model in Section 3.4, the one-definition translation in Sections 1.5 and 3.7-3.8, the run-play blitz flag in
      Section 1.6 and the offense's side of the game in Section 5), looks it up by its key in paper_claims.csv,
      formats it the way the paper does, and marks it PASS if the printed text matches exactly.
   4. Checks the example quarterback-season labels named in Section 4.2 (paper_claims_qb_examples.csv).
@@ -508,6 +508,19 @@ for k, x in [("count", "bl_f"), ("who", "who")]:
     for s_ in ["1st down", "3rd & 5-9", "3rd & 10+"]:
         b, se, p = fe_ols(w[w.sit == s_], "epa", [x, "ydstogo"], FE3)
         R[f"def.who.{k}.{s_}.edge"], R[f"def.who.{k}.{s_}.ci_low"], R[f"def.who.{k}.{s_}.ci_high"] = -b[0], -b[0] - 1.96 * se[0], -b[0] + 1.96 * se[0]
+# rush types with controls (Section 3.4), same 2022-2025 sample: EPA relative to a standard four-man rush,
+# and simulated pressure relative to a five-man blitz (same model with the five-man blitz as the left-out type)
+four = w.rushers == 4
+w["t_sim"], w["t_std4"] = (four & (w.n_blitzers > 0)).astype(float), (four & (w.n_blitzers == 0)).astype(float)
+w["t_five"], w["t_six"], w["t_d8"] = (w.rushers == 5).astype(float), (w.rushers >= 6).astype(float), (w.rushers <= 3).astype(float)
+for k in ["sim", "five", "six", "d8"]:
+    R[f"rush_model.a.{k}.plays"] = w[f"t_{k}"].sum()
+for sk, fes in [("a", FE3), ("c", ["off_game", "cell"])]:
+    b, se, p = fe_ols(w, "epa", ["t_sim", "t_five", "t_six", "t_d8", "ydstogo"], fes)
+    for i, k in enumerate(["sim", "five", "six", "d8"]):
+        R[f"rush_model.{sk}.{k}.epa"], R[f"rush_model.{sk}.{k}.se"], R[f"rush_model.{sk}.{k}.p"] = b[i], se[i], p[i]
+b, se, p = fe_ols(w, "epa", ["t_sim", "t_std4", "t_six", "t_d8", "ydstogo"], FE3)
+R["rush_model.a.sim_vs_five.epa"], R["rush_model.a.sim_vs_five.se"], R["rush_model.a.sim_vs_five.p"] = b[0], se[0], p[0]
 
 
 # ------------------------------------------------------------------ 4c. run-play blitz flag (Section 1.6) and the offense's side (Section 5)
