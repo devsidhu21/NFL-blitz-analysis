@@ -140,6 +140,8 @@ qint["archetype"] = qint.archetype.str.replace(" (baseline edge)", "", regex=Fal
 qint = qint.set_index("archetype")
 qprior = pd.read_csv(f"{Q}/blitz_by_prior_season_archetype.csv").set_index("arch_prev")
 qprof = pd.read_csv(f"{Q}/qb_season_profiles.csv")
+qflip = pd.read_csv(f"{Q}/archetype_flip_rates.csv").iloc[0]
+qcont = pd.read_csv(f"{Q}/continuous_qb_models.csv").set_index(["model", "term"])
 SPECS = list(dict.fromkeys(qrob.index.get_level_values(0)))
 SPEC_SHORT = {SPECS[0]: "a", SPECS[1]: "b", SPECS[2]: "c"}
 SITS = ["All dropbacks", "1st down", "2nd & 1-6", "2nd & 7+", "3rd & 1-4", "3rd & 5-9", "3rd & 10+", "4th down"]
@@ -187,7 +189,7 @@ MZ = ["No blitz, zone", "No blitz, man", "Blitz, zone", "Blitz, man"]
 
 # example QB-seasons named in the text: (passer name in play-by-play, seasons, archetype)
 EXAMPLES = [("T.Brady", range(2016, 2023), ARCH[0]), ("D.Brees", range(2016, 2021), ARCH[0]), ("T.Tagovailoa", range(2020, 2026), ARCH[0]),
-            ("P.Mahomes", range(2018, 2025), ARCH[1]), ("C.Stroud", range(2023, 2027), ARCH[1]), ("K.Murray", range(2019, 2023), ARCH[2]),
+            ("P.Mahomes", range(2018, 2026), ARCH[1]), ("C.Stroud", range(2023, 2027), ARCH[1]), ("K.Murray", range(2019, 2026), ARCH[2]),
             ("L.Jackson", range(2018, 2026), ARCH[3]), ("J.Allen", range(2018, 2027), ARCH[3])]
 for nm, yrs, arch in EXAMPLES:
     got = qprof[(qprof.qb_name == nm) & qprof.season.isin(list(yrs))]
@@ -532,8 +534,14 @@ H.append(f"<p>Each quarterback-season gets two measures. <b>Mobility</b> is the 
          f"Among the {V('qb.cut.qualifying_qb_seasons', qcut.qualifying_qb_seasons, 'int')} quarterback-seasons with 150 or more dropbacks, a quarterback is <b>mobile</b> if his mobility is in the top 30% (at least {pct('qb.cut.mobility_70th_pct', qcut.mobility_cut_70th_pct)} of plays) "
          f"and has a <b>quick release</b> if his time to throw is below the median ({V('qb.cut.ttt_median', qcut.time_to_throw_median, 'f2')} seconds). Quarterback-seasons under 150 dropbacks, and the few dropbacks with no passer recorded, form a backup / low-volume group. "
          "Labels are assigned season by season, so a quarterback can change groups. 2026 labels use Weeks 1-11, the complete weeks when the data were pulled.</p>")
+H.append(f"<p>Fixed cut-offs make quarterbacks who sit near a line switch groups from one season to the next on small changes: "
+         f"across the {V('qb.flip.pairs', qflip.consecutive_pairs, 'int')} pairs of back-to-back qualifying seasons, {pct('qb.flip.raw', qflip.flip_rate_raw)} of labels changed. "
+         f"To keep that noise out of the groups, a quarterback whose mobility is within {pct('qb.buffer.mobility', qflip.buffer_mobility)} of plays of the mobility cut-off, or whose time to throw is within {V('qb.buffer.ttt', qflip.buffer_ttt_s, 'f2')} seconds of the median, "
+         f"keeps the side of that line he was on the season before (when that season also qualified). Outside those bands the label follows the season's own numbers, so real changes in style still show. "
+         f"The buffer uses only earlier seasons. It changes {V('qb.flip.held', qflip.seasons_held_by_buffer, 'int')} quarterback-season labels and lowers the share that change from one season to the next to {pct('qb.flip.buffered', qflip.flip_rate_buffered)}. "
+         "Section 4.6 also drops the groups altogether and uses mobility and time to throw as continuous measures, which no cut-off can affect.</p>")
 H.append("<p>The labels match how these quarterbacks are usually described. Tom Brady (2016-2022), Drew Brees (2016-2020) and Tua Tagovailoa (2020-2025) are quick-release pocket passers in every season; "
-         "Patrick Mahomes (2018-2024) and C.J. Stroud (2023-2026) are pocket passers who hold the ball; Kyler Murray (2019-2022) is mobile with a quick release; "
+         "Patrick Mahomes (2018-2025) and C.J. Stroud (2023-2026) are pocket passers who hold the ball; Kyler Murray (2019-2025) is mobile with a quick release; "
          "Lamar Jackson (2018-2025) and Josh Allen (2018-2026) are mobile quarterbacks who extend plays. "
          f"As an outside check on the release-speed input, Next Gen Stats' 2023 time to throw for Tagovailoa in our data, {V('qb.check.tua_2023_ttt', qprof[(qprof.qb_name == 'T.Tagovailoa') & (qprof.season == 2023)].ttt.iloc[0], 'f2')} seconds, matches the fastest-in-the-league figure ESPN reported ({a('ESPN', SRC['espn_tua'])}).</p>")
 H.append("<h3>4.3 Do defenses blitz some quarterbacks more?</h3>")
@@ -569,11 +577,13 @@ for k in ARCH:
                  f"{pct(key + '.scramble_blitz', x.scramble_blitz)} / {pct(key + '.scramble_no_blitz', x.scramble_no_blitz)}"])
 H.append(table(["Archetype", "QB-seasons", "Dropbacks", "Blitz rate", "EPA vs blitz", "EPA vs no blitz", "Blitz edge", "95% CI", "Edge, 2016-21", "Edge, 2022-26", "Sack (B / N)", "Scramble (B / N)"], rows))
 me = qa.loc["Mobile, extends plays"]
+ph = qa.loc["Pocket passer, holds the ball"]
 H.append(f"<p>2016 through November 26, 2026. The edge is smallest against quick-release pocket passers ({e3('qb.arch.Pocket passer, quick release.edge', qa.loc['Pocket passer, quick release'].edge)}), as theory predicts, "
-         f"and largest against mobile quarterbacks, where only the play-extending group's confidence interval excludes zero ({ci('qb.arch.Mobile, extends plays.edge', me.ci_low, me.ci_high)}). "
+         f"and about {e3('qb.arch.Mobile, extends plays.edge', me.edge)} against every other group of starters; the intervals for pocket passers who hold the ball ({ci('qb.arch.Pocket passer, holds the ball.edge', ph.ci_low, ph.ci_high)}) "
+         f"and for mobile quarterbacks who extend plays ({ci('qb.arch.Mobile, extends plays.edge', me.ci_low, me.ci_high)}) exclude zero. "
          f"That runs against the worry that a free rusher simply gets escaped: against every archetype, blitzes lowered the scramble rate (for play-extenders, from {pct('qb.arch.Mobile, extends plays.scramble_no_blitz', me.scramble_no_blitz)} to {pct('qb.arch.Mobile, extends plays.scramble_blitz', me.scramble_blitz)}) "
          f"and raised the sack rate (from {pct('qb.arch.Mobile, extends plays.sack_no_blitz', me.sack_no_blitz)} to {pct('qb.arch.Mobile, extends plays.sack_blitz', me.sack_blitz)}). "
-         f"The archetype pattern is mostly a 2016-2021 result: in the FTN seasons the mobile and backup edges shrink, and none of the five is distinguishable from zero.</p>")
+         f"The archetype pattern is mostly a 2016-2021 result: in the FTN seasons the edges shrink, and none of the five is distinguishable from zero.</p>")
 H.append("<h3>4.5 Does the blitz edge survive quarterback controls?</h3>")
 H.append("<p>Each column re-estimates the blitz edge by situation with stronger controls for who is on the field. All three include the situation fixed effects from 4.3 and yards to go. "
          "(a) adds offense-season and defense-season fixed effects; (b) adds a fixed effect for the specific quarterback in that season; "
@@ -602,11 +612,32 @@ for k in ARCH:
     prior = f"{e3(f'qb.prior.{k}.edge', p_.edge)} ({ci(f'qb.prior.{k}.edge', p_.ci_low, p_.ci_high)})" if p_ is not None else "n/a"
     rows.append([k, lab, e3(f"qb.within_game.{k}.edge", x.blitz_edge_or_change), f3(f"qb.within_game.{k}.se", x.se), V(f"qb.within_game.{k}.p", x.p_value, "pval"), prior])
 H.append(table(["Archetype", "Within-game term", "Estimate", "SE", "p", "Edge using last season's label (95% CI)"], rows))
-H.append("<p>Within the same offense and game, none of the differences between archetypes is statistically significant, although every point estimate says blitzing paid more against mobile and backup quarterbacks than against quick-release pocket passers. "
-         "Labeling quarterbacks by their previous season gives the same ordering. The honest reading is suggestive: blitzing appears to pay a little more against quarterbacks who run, and defenses already lean that way, but not by enough to separate from noise.</p>")
+H.append("<p>Within the same offense and game, none of the differences between archetypes is statistically significant, although every point estimate says blitzing paid more against the other groups than against quick-release pocket passers. "
+         "Labeling quarterbacks by their previous season also gives the smallest edge against quick-release pocket passers.</p>")
+_n_same = qcont.loc[("edge, same offense same game", "edge at both cut-offs")].dropbacks
+_n_prev = qcont.loc[("edge, previous season's measures", "edge at both cut-offs")].dropbacks
+H.append("<p>Groups depend on where the cut-offs are drawn. The table below drops them: mobility and time to throw enter as continuous measures, centered on the two cut-offs, "
+         "so the baseline row is the edge against a quarterback who sits on both lines. The same-game version uses the same fixed effects as the archetype model above; the previous-season version uses each quarterback's measures from the season before, which this season's blitzes cannot move. "
+         f"Qualifying quarterback-seasons only ({V('qb.cont.dropbacks', _n_same, 'int')} and {V('qb.cont.prev.dropbacks', _n_prev, 'int')} dropbacks).</p>")
+CT = [("edge at both cut-offs", "base", "Blitz edge at both cut-offs"), ("edge change per 5 pts mobility", "mob", "Change per 5 more points of mobility"),
+      ("edge change per 0.1 s time to throw", "ttt", "Change per 0.1 s more time to throw")]
+rows = []
+for term, k, lab in CT:
+    x = qcont.loc[("edge, same offense same game", term)]
+    y = qcont.loc[("edge, previous season's measures", term)]
+    rows.append([lab, f"{e3(f'qb.cont.edge.{k}', x.estimate)} ({f3(f'qb.cont.edge.{k}.se', x.se)})", V(f"qb.cont.edge.{k}.p", x.p_value, "pval"),
+                 f"{e3(f'qb.cont.prev.{k}', y.estimate)} ({V(f'qb.cont.prev.{k}.p', y.p_value, 'pval')})"])
+H.append(table(["Term", "Same offense, same game (SE)", "p", "Previous season's measures (p)"], rows))
+_sm, _st = qcont.loc[("selection", "blitz rate per 5 pts mobility")], qcont.loc[("selection", "blitz rate per 0.1 s time to throw")]
+H.append(f"<p>Both slopes point the way theory expects, with blitzing paying more against quarterbacks who run more and who hold the ball longer, but neither is statistically significant "
+         f"(p = {V('qb.cont.edge.mob.p', qcont.loc[('edge, same offense same game', 'edge change per 5 pts mobility')].p_value, 'pval')} and {V('qb.cont.edge.ttt.p', qcont.loc[('edge, same offense same game', 'edge change per 0.1 s time to throw')].p_value, 'pval')}). "
+         f"The selection result does not depend on the groups either: in the same situation against the same defense, blitz rates rise {V('qb.cont.sel.mob', _sm.estimate, 'pts1')} points for every 5 points of mobility (p {V('qb.cont.sel.mob.p', _sm.p_value, 'pval')}) "
+         f"and {V('qb.cont.sel.ttt', _st.estimate, 'pts1')} points for every 0.1 s of time to throw (p {V('qb.cont.sel.ttt.p', _st.p_value, 'pval')}). "
+         "The honest reading is suggestive: blitzing appears to pay a little more against quarterbacks who run or hold the ball, and defenses already lean that way, but not by enough to separate from noise.</p>")
 H.append("<h3>4.7 Limits</h3><ul>"
          f"<li>The mobile, quick-release group is small ({V('qb.arch.Mobile, quick release.qb_seasons', qa.loc['Mobile, quick release'].qb_seasons, 'int')} quarterback-seasons).</li>"
-         "<li>Time to throw is partly caused by being blitzed, which is why the previous-season labels are reported alongside.</li>"
+         "<li>Time to throw is partly caused by being blitzed, which is why the previous-season labels and measures are reported alongside.</li>"
+         "<li>The group results move with the labels of quarterbacks near the cut-offs (the buffer in 4.2 moves some group edges noticeably), so the continuous estimates in 4.6 are the firmer test.</li>"
          "<li>Play-by-play has no flag for quarterback sneaks, so sneaks count as designed runs; that nudges short-yardage sneak specialists toward the mobile group.</li>"
          "<li>A further check is to model each play's probability of a blitz and reweight plays so blitzes and non-blitzes look alike before comparing them (propensity weighting).</li></ul>")
 

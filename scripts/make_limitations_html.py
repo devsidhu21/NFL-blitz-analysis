@@ -103,7 +103,7 @@ H.append(table(HDR, rows))
 H.append("<h2>3. Cause and effect, and statistics</h2>")
 rows = [
     ["Defenses choose when to blitz", "Major", "Interpreting the edge as 'blitz more'",
-     "Defenses blitz mobile quarterbacks 3.7 points more than quick-release pocket passers in the same situation, so selection exists.",
+     "Defenses blitz mobile quarterbacks who extend plays 4.0 points more than quick-release pocket passers in the same situation, so selection exists.",
      "Controls for situation cells, offense- and defense-season, quarterback-season, and same offense in the same game: the edge stays +0.028.",
      "Selection on what the defense sees before each snap (protection, alignment, a tell) cannot be removed with this data. A predictability model and propensity weighting are planned."],
     ["A positive edge does not mean more blitzing would keep paying", "Major", "Policy advice",
@@ -156,11 +156,12 @@ H.append(table(HDR, rows))
 H.append("<h2>5. Specific analyses</h2>")
 rows = [
     ["Quarterback archetype cut-offs", "Moderate", "Section 4 of the paper",
-     "Mobile = top 30% of mobility; quick release = below the median time to throw (2.78 s); 150+ dropbacks. Different cut-offs would move some quarterbacks between groups.",
-     "Labels spot-checked against well-known quarterbacks; last-season labels give the same ordering.", "No sensitivity table for other cut-offs."],
+     "Mobile = top 30% of mobility; quick release = below the median time to throw (2.78 s); 150+ dropbacks. With fixed cut-offs, 32.9% of labels changed between back-to-back seasons, mostly for quarterbacks near a line.",
+     "A buffer (within 1.5 points of mobility or 0.05 s of the median, a quarterback keeps last season's side) cuts that to 18.5%. Section 4.6 adds continuous mobility and time-to-throw models, which need no cut-offs: neither changes the edge significantly. Labels spot-checked against well-known quarterbacks.",
+     "Group edges still move with the labels of quarterbacks near the lines; the continuous models are the firmer test."],
     ["Time to throw is affected by blitzing", "Moderate", "Archetype labels",
      "A quarterback blitzed often throws faster, which can move him toward 'quick release'.", "Previous-season labels reported alongside.", "None."],
-    ["Small archetype group", "Minor", "Mobile, quick-release results", "35 quarterback-seasons.", "Flagged in the paper.", "None."],
+    ["Small archetype group", "Minor", "Mobile, quick-release results", "36 quarterback-seasons.", "Flagged in the paper.", "None."],
     ["Quarterback sneaks counted as designed runs", "Minor", "Mobility measure",
      "Play-by-play has no sneak flag; sneak-heavy quarterbacks look slightly more mobile.", "Stated in the paper.", "Could exclude short-yardage quarterback runs."],
     ["Season definitions differ", "Minor", "Archetype inputs",
@@ -176,7 +177,7 @@ H.append(table(HDR, rows))
 H.append("<h2>6. How far the checking goes</h2>")
 rows = [
     ["Same author for analysis and checks", "Major", "Confidence in every number",
-     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 829 paper numbers and 50 quarterback labels with separate code (881 of 881 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
+     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 858 paper numbers and 54 quarterback labels with separate code (912 of 912 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
      "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (27.1% blitz rate, +0.024 edge) with their own code."],
     ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
      "Some sources were read from search-result text rather than opened; one (Burke 2008) could not be opened.", "Status of each source in the fact-check log.", "Open the 'Indexed' sources directly."],

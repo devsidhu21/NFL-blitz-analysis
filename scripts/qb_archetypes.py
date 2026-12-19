@@ -68,13 +68,52 @@ prof = prof.merge(ngs_s[["season", "qb_id", "ttt", "adot"]], on=["season", "qb_i
 q = prof[(prof.dropbacks >= 150) & prof.ttt.notna()]
 mob_cut = q.mobility.quantile(0.70)
 ttt_cut = q.ttt.median()
-prof["mobile"] = prof.mobility >= mob_cut
-prof["quick"] = prof.ttt < ttt_cut
-prof["archetype"] = np.select(
-    [(prof.dropbacks < 150) | prof.ttt.isna(),
-     ~prof.mobile & prof.quick, ~prof.mobile & ~prof.quick, prof.mobile & prof.quick],
-    ["Backup / low volume", "Pocket passer, quick release", "Pocket passer, holds the ball", "Mobile, quick release"],
-    "Mobile, extends plays")
+prof["mobile_raw"] = prof.mobility >= mob_cut
+prof["quick_raw"] = prof.ttt < ttt_cut
+
+# Buffer against label flipping: a quarterback whose measure lands within a fixed distance of the cut-off
+# (BUF_MOB of mobility, BUF_TTT seconds of time to throw) keeps the side he was on in his previous season,
+# when that previous season (the season before) was also a qualifying season. Outside the band, or with no
+# qualifying season just before, the label follows this season's numbers. Only past seasons are used.
+BUF_MOB, BUF_TTT = 0.015, 0.05
+prof = prof.sort_values(["qb_id", "season"]).reset_index(drop=True)
+qualifies = (prof.dropbacks >= 150) & prof.ttt.notna()
+prof["mobile"], prof["quick"] = prof.mobile_raw.copy(), prof.quick_raw.copy()
+last = {}
+for i in prof.index[qualifies]:
+    r = prof.loc[i]
+    m_, q_ = bool(r.mobile_raw), bool(r.quick_raw)
+    prev = last.get(r.qb_id)
+    if prev is not None and prev[0] == r.season - 1:
+        if abs(r.mobility - mob_cut) < BUF_MOB:
+            m_ = prev[1]
+        if abs(r.ttt - ttt_cut) < BUF_TTT:
+            q_ = prev[2]
+    prof.loc[i, ["mobile", "quick"]] = [m_, q_]
+    last[r.qb_id] = (r.season, m_, q_)
+prof["mobile"], prof["quick"] = prof.mobile.astype(bool), prof.quick.astype(bool)
+
+
+def label(mob, quick):
+    return np.select(
+        [(prof.dropbacks < 150) | prof.ttt.isna(), ~mob & quick, ~mob & ~quick, mob & quick],
+        ["Backup / low volume", "Pocket passer, quick release", "Pocket passer, holds the ball", "Mobile, quick release"],
+        "Mobile, extends plays")
+
+
+prof["archetype"] = label(prof.mobile, prof.quick)
+prof["archetype_raw"] = label(prof.mobile_raw, prof.quick_raw)
+
+# how often labels change between back-to-back qualifying seasons, with and without the buffer
+qs = prof[qualifies].sort_values(["qb_id", "season"])
+nxt = qs.groupby("qb_id").shift(-1)
+pair = nxt.season == qs.season + 1
+flips = pd.DataFrame([{
+    "consecutive_pairs": int(pair.sum()),
+    "flip_rate_raw": float((qs.archetype_raw[pair] != nxt.archetype_raw[pair]).mean()),
+    "flip_rate_buffered": float((qs.archetype[pair] != nxt.archetype[pair]).mean()),
+    "seasons_held_by_buffer": int((qs.archetype != qs.archetype_raw).sum()),
+    "buffer_mobility": BUF_MOB, "buffer_ttt_s": BUF_TTT}])
 prof.to_csv(f"{OUT}/qb_season_profiles.csv", index=False)
 
 # names for readability
@@ -87,6 +126,7 @@ prof = prof.merge(names, on=["season", "qb_id"], how="left")
 prof.to_csv(f"{OUT}/qb_season_profiles.csv", index=False)
 cuts = pd.DataFrame([{"mobility_cut_70th_pct": mob_cut, "time_to_throw_median": ttt_cut, "qualifying_qb_seasons": len(q)}])
 cuts.to_csv(f"{OUT}/archetype_cutoffs.csv", index=False)
+flips.to_csv(f"{OUT}/archetype_flip_rates.csv", index=False)
 
 # ---------- attach to dropbacks ----------
 d = pd.read_parquet(f"{D}/dropbacks_2016_2026.parquet")
@@ -214,3 +254,36 @@ print(sel2[["Coefficient","Estimate","Std. Error","Pr(>|t|)"]].round(4))
 print(selp[["archetype_prev_season","Estimate","Std. Error","Pr(>|t|)"]].round(4))
 print(tp.round(3)[["dropbacks","qb_seasons","blitz_rate","edge","ci_low","ci_high"]])
 print(mp.round(4))
+
+
+# ---------- continuous measures instead of labels ----------
+# Mobility and time to throw enter as numbers, centered on the archetype cut-offs, so no quarterback can
+# switch groups. Units: per 5 points of mobility, per 0.1 s of time to throw. Qualifying QB-seasons only.
+MOB_UNIT, TTT_UNIT = 0.05, 0.1
+dc = d[d.archetype != "Backup / low volume"].copy()
+dc["mob_c"] = (dc.mobility - mob_cut) / MOB_UNIT
+dc["ttt_c"] = (dc.ttt - ttt_cut) / TTT_UNIT
+dc["b_mob"], dc["b_ttt"] = dc.blitz * dc.mob_c, dc.blitz * dc.ttt_c
+cont = []
+s1 = pf.feols("blitz ~ mob_c + ttt_c + ydstogo | def_s + ctrl", data=dc, vcov={"CRV1": "game_id"}).tidy()
+for term, nm in [("mob_c", "blitz rate per 5 pts mobility"), ("ttt_c", "blitz rate per 0.1 s time to throw")]:
+    cont.append({"model": "selection", "term": nm, "estimate": s1.loc[term, "Estimate"], "se": s1.loc[term, "Std. Error"], "p_value": s1.loc[term, "Pr(>|t|)"]})
+m4 = pf.feols("epa ~ blitz + b_mob + b_ttt + ydstogo | off_game + ctrl", data=dc, vcov={"CRV1": "game_id"}).tidy()
+for term, nm in [("blitz", "edge at both cut-offs"), ("b_mob", "edge change per 5 pts mobility"), ("b_ttt", "edge change per 0.1 s time to throw")]:
+    cont.append({"model": "edge, same offense same game", "term": nm, "estimate": -m4.loc[term, "Estimate"], "se": m4.loc[term, "Std. Error"], "p_value": m4.loc[term, "Pr(>|t|)"]})
+# previous season's measures, which this season's blitzes cannot move
+pv = prof[(prof.dropbacks >= 150) & prof.ttt.notna()][["season", "qb_id", "mobility", "ttt"]].copy()
+pv["season"] = pv.season + 1
+pv = pv.rename(columns={"qb_id": "passer_id", "mobility": "mob_prev", "ttt": "ttt_prev"})
+dp = d.merge(pv, on=["season", "passer_id"], how="inner")
+dp["mob_c"] = (dp.mob_prev - mob_cut) / MOB_UNIT
+dp["ttt_c"] = (dp.ttt_prev - ttt_cut) / TTT_UNIT
+dp["b_mob"], dp["b_ttt"] = dp.blitz * dp.mob_c, dp.blitz * dp.ttt_c
+m5 = pf.feols("epa ~ blitz + b_mob + b_ttt + ydstogo | off_game + ctrl", data=dp, vcov={"CRV1": "game_id"}).tidy()
+for term, nm in [("blitz", "edge at both cut-offs"), ("b_mob", "edge change per 5 pts mobility"), ("b_ttt", "edge change per 0.1 s time to throw")]:
+    cont.append({"model": "edge, previous season's measures", "term": nm, "estimate": -m5.loc[term, "Estimate"], "se": m5.loc[term, "Std. Error"], "p_value": m5.loc[term, "Pr(>|t|)"]})
+cont = pd.DataFrame(cont)
+cont["dropbacks"] = [len(dc)] * 5 + [len(dp)] * 3
+cont.to_csv(f"{OUT}/continuous_qb_models.csv", index=False)
+print(flips.round(3))
+print(cont.round(4))

@@ -115,6 +115,8 @@ QB = [
     ("QB - edge with QB controls", "qb/robustness_qb_controls"),
     ("QB - edge by type in-game", "qb/blitz_x_archetype_within_game"),
     ("QB - last season's label", "qb/blitz_by_prior_season_archetype"),
+    ("QB - label flip rates", "qb/archetype_flip_rates"),
+    ("QB - continuous models", "qb/continuous_qb_models"),
 ]
 
 DEFS = [
@@ -213,6 +215,8 @@ ABOUT = [
     ["Shrunk edge (EB)", "Empirical-Bayes estimate: each team-season's edge pulled toward the league value for that season and situation in proportion to its noise. A shrink weight of 0 means the team's edge cannot be told apart from noise."],
     ["Regression-adjusted", "OLS with offense-season and defense-season fixed effects, situation x field position x score x quarter cells, and yards to go; standard errors clustered by game. Coefficient is the blitz effect (negative EPA = blitz better for defense)."],
     ["QB archetypes", "Per QB-season. Mobility = (scrambles + designed QB runs) / (dropbacks + designed QB runs), from play-by-play (kneels excluded). Release speed = NFL Next Gen Stats average time to throw (snap to throw, pass attempts, sacks excluded). Among QB-seasons with 150+ dropbacks: mobile = top 30% mobility; quick release = below-median time to throw. Under 150 dropbacks = backup / low volume. 2026 uses Weeks 1-11."],
+    ["QB label buffer", "Within 1.5 points of the mobility cut-off or 0.05 s of the time-to-throw median, a QB keeps the side he was on the season before (if that season also qualified). 'archetype' is the buffered label used throughout; 'archetype_raw' uses the cut-offs alone. 'QB - label flip rates' compares how often each changes between back-to-back seasons."],
+    ["QB continuous models", "'QB - continuous models': mobility (per 5 points) and time to throw (per 0.1 s), centered on the cut-offs, instead of archetype groups; selection with defense-season + situation cell FE, edge with offense-game + situation cell FE; qualifying QB-seasons only."],
     ["QB controls", "'QB - edge with QB controls' re-estimates the blitz edge with (a) offense-season + defense-season fixed effects, (b) + QB-season fixed effects, (c) offense-game fixed effects; all with situation x field position x score x quarter cells and yards to go; standard errors clustered by game."],
     ["Limitation", "Blitzes are only charted on dropbacks, so these tables cannot show what a blitz does against a called run."],
     [""],

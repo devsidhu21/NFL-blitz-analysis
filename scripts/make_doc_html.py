@@ -135,7 +135,7 @@ def main():
     qrc = qrob[qrob.spec.str.startswith("(c)")].set_index("situation")
     H.append(f"<li><b>Defenses choose whom to blitz, but that does not explain the edge.</b> In the same situation, defenses blitz mobile quarterbacks who extend plays {qsel.loc['Mobile, extends plays'].Estimate*100:+.1f} points more often than quick-release pocket passers. "
              f"Comparing blitzes with non-blitzes against the same offense in the same game, the edge is {e3(qrc.loc['All dropbacks'].blitz_edge)} overall, {e3(qrc.loc['1st down'].blitz_edge)} on 1st down and {e3(qrc.loc['3rd & 10+'].blitz_edge)} on 3rd & 10+, "
-             f"about the same as without quarterback controls. Blitzing paid least against quick-release pocket passers ({e3(qa.loc['Pocket passer, quick release'].edge)}) and most against mobile quarterbacks, but those differences are not statistically significant.</li>")
+             f"about the same as without quarterback controls. Blitzing paid least against quick-release pocket passers ({e3(qa.loc['Pocket passer, quick release'].edge)}) and about the same against every other group, but those differences are not statistically significant, and continuous measures of mobility and time to throw show no significant change either.</li>")
     tcx = r("team_season_by_coarse_bucket")
     fullc = tcx.groupby(["season", "coarse"]).shrink_weight.max()
     H.append(f"<li><b>Team-level blitz edges in a single season are mostly noise.</b> When each team-season's blitz edge is shrunk toward the league value by its standard error (empirical Bayes), every team shrinks all the way back to the league value in {int((fullc == 0).sum())} of the {len(fullc)} season-by-situation cells. "
@@ -274,13 +274,16 @@ def main():
     # ---- Quarterback archetypes
     qcut = pd.read_csv(f"{OUT}/qb/archetype_cutoffs.csv").iloc[0]
     qe = pd.read_csv(f"{OUT}/qb/blitz_by_archetype_by_era.csv").set_index(["era", "archetype"])
+    qflip = pd.read_csv(f"{OUT}/qb/archetype_flip_rates.csv").iloc[0]
     ARCH = ["Pocket passer, quick release", "Pocket passer, holds the ball", "Mobile, quick release", "Mobile, extends plays", "Backup / low volume"]
     H.append("<h2>Quarterback archetypes: who gets blitzed, and does it change the answer?</h2>")
     H.append(f"<p>Defenses pick their blitzes knowing who the quarterback is, so the blitz edge could partly reflect which quarterbacks were blitzed. Each quarterback-season is sorted by two measures: "
              f"<b>mobility</b>, the share of his plays that end with him running (scrambles plus designed runs, from play-by-play), and <b>release speed</b>, his Next Gen Stats average time to throw (snap to throw, sacks excluded; {a('NGS data dictionary', 'https://nflreadr.nflverse.com/articles/dictionary_nextgen_stats.html')}). "
              f"Among the {int(qcut.qualifying_qb_seasons)} quarterback-seasons with 150+ dropbacks, the top 30% in mobility (at least {pct(qcut.mobility_cut_70th_pct)} of plays) are mobile, and those below the median time to throw ({qcut.time_to_throw_median:.2f} s) have a quick release. "
-             f"Lower-volume quarterback-seasons form a backup group. The labels match common descriptions (Brady, Brees and Tagovailoa: quick-release pocket passers; Mahomes and Stroud: pocket passers who hold the ball; Kyler Murray 2019-2022: mobile, quick release; Lamar Jackson and Josh Allen: mobile, extends plays), "
-             f"and Tagovailoa's 2023 time to throw in the data (2.36 s) matches the league-fastest figure {a('ESPN reported', 'https://global.espn.com/nfl/story/_/id/39493805/four-ways-dolphins-qb-tua-tagovailoa-improve-2024')}.</p>")
+             f"Lower-volume quarterback-seasons form a backup group. The labels match common descriptions (Brady, Brees and Tagovailoa: quick-release pocket passers; Mahomes and Stroud: pocket passers who hold the ball; Kyler Murray 2019-2025: mobile, quick release; Lamar Jackson and Josh Allen: mobile, extends plays), "
+             f"and Tagovailoa's 2023 time to throw in the data (2.36 s) matches the league-fastest figure {a('ESPN reported', 'https://global.espn.com/nfl/story/_/id/39493805/four-ways-dolphins-qb-tua-tagovailoa-improve-2024')}. "
+             f"To stop quarterbacks near a cut-off from switching groups on small changes, a quarterback within {pct(qflip.buffer_mobility)} of plays of the mobility cut-off or {qflip.buffer_ttt_s:.2f} s of the time-to-throw median keeps the side he was on the season before; "
+             f"that lowers the share of labels that change between back-to-back seasons from {pct(qflip.flip_rate_raw)} to {pct(qflip.flip_rate_buffered)}.</p>")
     rows = []
     for k in ARCH:
         x = qa.loc[k]

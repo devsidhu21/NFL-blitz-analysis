@@ -333,8 +333,41 @@ mob_cut = np.percentile(qual.mobility, 70)
 ttt_med = np.median(qual.ttt)
 R["qb.cut.qualifying_qb_seasons"], R["qb.cut.mobility_70th_pct"], R["qb.cut.ttt_median"] = len(qual), mob_cut, ttt_med
 is_mob, is_quick = prof.mobility >= mob_cut, prof.ttt < ttt_med
-prof["arch"] = np.where((prof.dropbacks < 150) | prof.ttt.isna(), ARCH[4],
-                        np.where(is_mob, np.where(is_quick, ARCH[2], ARCH[3]), np.where(is_quick, ARCH[0], ARCH[1])))
+
+
+def arch_of(mob, quick):
+    return np.where((prof.dropbacks < 150) | prof.ttt.isna(), ARCH[4],
+                    np.where(mob, np.where(quick, ARCH[2], ARCH[3]), np.where(quick, ARCH[0], ARCH[1])))
+
+
+prof["arch_raw"] = arch_of(is_mob, is_quick)
+# buffer: within 1.5 points of the mobility cut or 0.05 s of the time-to-throw cut, a quarterback keeps the side
+# he was on in the season just before, if that season also qualified (recomputed here season by season)
+ok = ((prof.dropbacks >= 150) & prof.ttt.notna()).to_numpy()
+side_m, side_q = is_mob.to_numpy().copy(), is_quick.to_numpy().copy()
+pos = {}
+for season in sorted(prof.season.unique()):
+    for j in np.flatnonzero((prof.season == season).to_numpy() & ok):
+        pid = prof.pid.iat[j]
+        k = pos.get((season - 1, pid))
+        if k is not None:
+            if abs(prof.mobility.iat[j] - mob_cut) < 0.015:
+                side_m[j] = side_m[k]
+            if abs(prof.ttt.iat[j] - ttt_med) < 0.05:
+                side_q[j] = side_q[k]
+        pos[(season, pid)] = j
+prof["arch"] = arch_of(side_m, side_q)
+qq = prof[ok].set_index(["pid", "season"])
+nx = [(pid, s + 1) for pid, s in qq.index]
+has = np.array([i in qq.index for i in nx])
+cur = qq[has]
+nxt_raw = qq.arch_raw.reindex([i for i, h in zip(nx, has) if h]).to_numpy()
+nxt_buf = qq.arch.reindex([i for i, h in zip(nx, has) if h]).to_numpy()
+R["qb.flip.pairs"] = int(has.sum())
+R["qb.flip.raw"] = float(np.mean(cur.arch_raw.to_numpy() != nxt_raw))
+R["qb.flip.buffered"] = float(np.mean(cur.arch.to_numpy() != nxt_buf))
+R["qb.flip.held"] = int((qq.arch != qq.arch_raw).sum())
+R["qb.buffer.mobility"], R["qb.buffer.ttt"] = 0.015, 0.05  # design constants, printed in 4.2
 R["qb.check.tua_2023_ttt"] = prof[(prof.name == "T.Tagovailoa") & (prof.season == 2023)].ttt.iloc[0]
 
 lab = prof.set_index(["season", "pid"]).arch
@@ -450,6 +483,31 @@ for i in range(1, 5):
 b, se, p = fe_ols(d, "epa", ["blitz01"] + [f"bx{i}" for i in range(1, 5)] + ["ydstogo"], ["off_game", "cell"])
 for i, k in enumerate(ARCH):
     R[f"qb.within_game.{k}.edge"], R[f"qb.within_game.{k}.se"], R[f"qb.within_game.{k}.p"] = -b[i], se[i], p[i]
+
+
+# continuous mobility and time to throw (centered on the cut-offs; per 5 points, per 0.1 s), qualifying QB-seasons
+mob_map = prof[ok].set_index(["season", "pid"]).mobility
+ttt_map = prof[ok].set_index(["season", "pid"]).ttt
+keys = list(zip(d.season, d.passer_id))
+d["mob_c"] = (np.array([mob_map.get(k, np.nan) for k in keys]) - mob_cut) / 0.05
+d["ttt_c"] = (np.array([ttt_map.get(k, np.nan) for k in keys]) - ttt_med) / 0.1
+dc = d[d.mob_c.notna() & d.ttt_c.notna()].copy()
+R["qb.cont.dropbacks"] = len(dc)
+b, se, p = fe_ols(dc, "blitz01", ["mob_c", "ttt_c", "ydstogo"], ["def_season", "cell"])
+R["qb.cont.sel.mob"], R["qb.cont.sel.mob.p"], R["qb.cont.sel.ttt"], R["qb.cont.sel.ttt.p"] = b[0], p[0], b[1], p[1]
+dc["bm"], dc["bt"] = dc.blitz01 * dc.mob_c, dc.blitz01 * dc.ttt_c
+b, se, p = fe_ols(dc, "epa", ["blitz01", "bm", "bt", "ydstogo"], ["off_game", "cell"])
+for i, nm in enumerate(["base", "mob", "ttt"]):
+    R[f"qb.cont.edge.{nm}"], R[f"qb.cont.edge.{nm}.se"], R[f"qb.cont.edge.{nm}.p"] = -b[i], se[i], p[i]
+pkeys = list(zip(d.season - 1, d.passer_id))
+d["mob_p"] = (np.array([mob_map.get(k, np.nan) for k in pkeys]) - mob_cut) / 0.05
+d["ttt_p"] = (np.array([ttt_map.get(k, np.nan) for k in pkeys]) - ttt_med) / 0.1
+dpv = d[d.mob_p.notna() & d.ttt_p.notna()].copy()
+R["qb.cont.prev.dropbacks"] = len(dpv)
+dpv["bm"], dpv["bt"] = dpv.blitz01 * dpv.mob_p, dpv.blitz01 * dpv.ttt_p
+b, se, p = fe_ols(dpv, "epa", ["blitz01", "bm", "bt", "ydstogo"], ["off_game", "cell"])
+for i, nm in enumerate(["base", "mob", "ttt"]):
+    R[f"qb.cont.prev.{nm}"], R[f"qb.cont.prev.{nm}.p"] = -b[i], p[i]
 
 
 # ------------------------------------------------------------------ 4b. one blitz definition across eleven seasons
