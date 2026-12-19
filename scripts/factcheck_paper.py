@@ -51,7 +51,7 @@ def fetch(tag, name):
 # ------------------------------------------------------------------ 1. raw data
 PBP_COLS = ["game_id", "play_id", "season", "season_type", "week", "game_date", "posteam", "defteam", "down", "ydstogo",
             "yardline_100", "qtr", "score_differential", "qb_dropback", "qb_scramble", "qb_kneel", "play_type", "epa",
-            "first_down", "touchdown", "interception", "fumble_lost", "sack", "yards_gained", "passer_id", "passer", "rusher_id"]
+            "first_down", "touchdown", "interception", "fumble_lost", "sack", "yards_gained", "passer_id", "passer", "rusher_id", "wpa"]
 NGS_QB = {"SHOTGUN": "S", "EMPTY": "S", "WILDCAT": "S", "PISTOL": "P", "SINGLEBACK": "U", "I_FORM": "U", "JUMBO": "U"}
 
 
@@ -333,8 +333,43 @@ mob_cut = np.percentile(qual.mobility, 70)
 ttt_med = np.median(qual.ttt)
 R["qb.cut.qualifying_qb_seasons"], R["qb.cut.mobility_70th_pct"], R["qb.cut.ttt_median"] = len(qual), mob_cut, ttt_med
 is_mob, is_quick = prof.mobility >= mob_cut, prof.ttt < ttt_med
-prof["arch"] = np.where((prof.dropbacks < 150) | prof.ttt.isna(), ARCH[4],
-                        np.where(is_mob, np.where(is_quick, ARCH[2], ARCH[3]), np.where(is_quick, ARCH[0], ARCH[1])))
+
+
+def arch_of(mob, quick):
+    return np.where((prof.dropbacks < 150) | prof.ttt.isna(), ARCH[4],
+                    np.where(mob, np.where(quick, ARCH[2], ARCH[3]), np.where(quick, ARCH[0], ARCH[1])))
+
+
+prof["arch_raw"] = arch_of(is_mob, is_quick)
+# buffer: within 1.5 points of the mobility cut or 0.05 s of the time-to-throw cut, a quarterback keeps the side
+# he was on in the season just before, if that season also qualified; a second straight season on the other
+# side switches him (recomputed here season by season)
+ok = ((prof.dropbacks >= 150) & prof.ttt.notna()).to_numpy()
+raw_m, raw_q = is_mob.to_numpy().copy(), is_quick.to_numpy().copy()
+side_m, side_q = raw_m.copy(), raw_q.copy()
+pos = {}
+for season in sorted(prof.season.unique()):
+    for j in np.flatnonzero((prof.season == season).to_numpy() & ok):
+        pid = prof.pid.iat[j]
+        k = pos.get((season - 1, pid))
+        if k is not None:
+            if abs(prof.mobility.iat[j] - mob_cut) < 0.015 and raw_m[j] != side_m[k] and side_m[k] == raw_m[k]:
+                side_m[j] = side_m[k]
+            if abs(prof.ttt.iat[j] - ttt_med) < 0.05 and raw_q[j] != side_q[k] and side_q[k] == raw_q[k]:
+                side_q[j] = side_q[k]
+        pos[(season, pid)] = j
+prof["arch"] = arch_of(side_m, side_q)
+qq = prof[ok].set_index(["pid", "season"])
+nx = [(pid, s + 1) for pid, s in qq.index]
+has = np.array([i in qq.index for i in nx])
+cur = qq[has]
+nxt_raw = qq.arch_raw.reindex([i for i, h in zip(nx, has) if h]).to_numpy()
+nxt_buf = qq.arch.reindex([i for i, h in zip(nx, has) if h]).to_numpy()
+R["qb.flip.pairs"] = int(has.sum())
+R["qb.flip.raw"] = float(np.mean(cur.arch_raw.to_numpy() != nxt_raw))
+R["qb.flip.buffered"] = float(np.mean(cur.arch.to_numpy() != nxt_buf))
+R["qb.flip.held"] = int((qq.arch != qq.arch_raw).sum())
+R["qb.buffer.mobility"], R["qb.buffer.ttt"] = 0.015, 0.05  # design constants, printed in 4.2
 R["qb.check.tua_2023_ttt"] = prof[(prof.name == "T.Tagovailoa") & (prof.season == 2023)].ttt.iloc[0]
 
 lab = prof.set_index(["season", "pid"]).arch
@@ -450,6 +485,31 @@ for i in range(1, 5):
 b, se, p = fe_ols(d, "epa", ["blitz01"] + [f"bx{i}" for i in range(1, 5)] + ["ydstogo"], ["off_game", "cell"])
 for i, k in enumerate(ARCH):
     R[f"qb.within_game.{k}.edge"], R[f"qb.within_game.{k}.se"], R[f"qb.within_game.{k}.p"] = -b[i], se[i], p[i]
+
+
+# continuous mobility and time to throw (centered on the cut-offs; per 5 points, per 0.1 s), qualifying QB-seasons
+mob_map = prof[ok].set_index(["season", "pid"]).mobility
+ttt_map = prof[ok].set_index(["season", "pid"]).ttt
+keys = list(zip(d.season, d.passer_id))
+d["mob_c"] = (np.array([mob_map.get(k, np.nan) for k in keys]) - mob_cut) / 0.05
+d["ttt_c"] = (np.array([ttt_map.get(k, np.nan) for k in keys]) - ttt_med) / 0.1
+dc = d[d.mob_c.notna() & d.ttt_c.notna()].copy()
+R["qb.cont.dropbacks"] = len(dc)
+b, se, p = fe_ols(dc, "blitz01", ["mob_c", "ttt_c", "ydstogo"], ["def_season", "cell"])
+R["qb.cont.sel.mob"], R["qb.cont.sel.mob.p"], R["qb.cont.sel.ttt"], R["qb.cont.sel.ttt.p"] = b[0], p[0], b[1], p[1]
+dc["bm"], dc["bt"] = dc.blitz01 * dc.mob_c, dc.blitz01 * dc.ttt_c
+b, se, p = fe_ols(dc, "epa", ["blitz01", "bm", "bt", "ydstogo"], ["off_game", "cell"])
+for i, nm in enumerate(["base", "mob", "ttt"]):
+    R[f"qb.cont.edge.{nm}"], R[f"qb.cont.edge.{nm}.se"], R[f"qb.cont.edge.{nm}.p"] = -b[i], se[i], p[i]
+pkeys = list(zip(d.season - 1, d.passer_id))
+d["mob_p"] = (np.array([mob_map.get(k, np.nan) for k in pkeys]) - mob_cut) / 0.05
+d["ttt_p"] = (np.array([ttt_map.get(k, np.nan) for k in pkeys]) - ttt_med) / 0.1
+dpv = d[d.mob_p.notna() & d.ttt_p.notna()].copy()
+R["qb.cont.prev.dropbacks"] = len(dpv)
+dpv["bm"], dpv["bt"] = dpv.blitz01 * dpv.mob_p, dpv.blitz01 * dpv.ttt_p
+b, se, p = fe_ols(dpv, "epa", ["blitz01", "bm", "bt", "ydstogo"], ["off_game", "cell"])
+for i, nm in enumerate(["base", "mob", "ttt"]):
+    R[f"qb.cont.prev.{nm}"], R[f"qb.cont.prev.{nm}.p"] = -b[i], p[i]
 
 
 # ------------------------------------------------------------------ 4b. one blitz definition across eleven seasons
@@ -673,6 +733,247 @@ b, se, p = fe_ols(E, "epa", ["bman", "bzone", "man", "ydstogo"], FE3)
 R["off.cov.Man.edge"], R["off.cov.Man.p"], R["off.cov.Zone.edge"], R["off.cov.Zone.p"] = -b[0], p[0], -b[1], p[1]
 R["off.cov.Man.blitz_rate"], R["off.cov.Zone.blitz_rate"] = E[E.man == 1].blf.mean(), E[E.man == 0].blf.mean()
 
+# ------------------------------------------------------------------ 4f. Section 4.7 and Section 6: further equilibrium tests, written separately from equilibrium_tests.py
+def logit_fit(X, y, lam=1e-6, iters=60):
+    """Logistic regression by Newton-Raphson (IRLS) with an intercept and the same tiny ridge penalty as an
+    unregularized fit (lam on the slopes), returning the coefficient vector (intercept first)."""
+    Z = np.column_stack([np.ones(len(X)), X])
+    beta = np.zeros(Z.shape[1])
+    pen = np.full(Z.shape[1], lam)
+    pen[0] = 0.0
+    for _ in range(iters):
+        eta = np.clip(Z @ beta, -35, 35)
+        mu = 1 / (1 + np.exp(-eta))
+        W = mu * (1 - mu)
+        grad = Z.T @ (y - mu) - pen * beta
+        H_ = (Z * W[:, None]).T @ Z + np.diag(pen)
+        step = np.linalg.solve(H_, grad)
+        beta = beta + step
+        if np.max(np.abs(step)) < 1e-10:
+            break
+    return beta
+
+
+def logit_pred(beta, X):
+    return 1 / (1 + np.exp(-np.clip(beta[0] + X @ beta[1:], -35, 35)))
+
+
+def auc(y, s):
+    """Area under the ROC curve as the Mann-Whitney probability that a random blitz outranks a random non-blitz."""
+    r = stats.rankdata(s)
+    n1 = y.sum()
+    n0 = len(y) - n1
+    return (r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
+
+
+def onehot(frame, cols):
+    """Dummy columns for each category except the first in sorted order (missing values are a category)."""
+    out = []
+    for c in cols:
+        v = frame[c].astype(object).where(frame[c].notna(), "~missing").astype(str).to_numpy()
+        levels = sorted(set(v))
+        for lv in levels[1:]:
+            out.append((v == lv).astype(float))
+    return np.column_stack(out)
+
+
+MAIN_PERS = {"11", "12", "21", "13", "10", "22", "20"}
+pers = pd.Series([f"{int(r)}{int(t)}" if pd.notna(r) and pd.notna(t) else None for r, t in zip(d.n_rb, d.n_te)], index=d.index)
+d["pers_grp"] = np.where(pers.isna(), None, np.where(pers.isin(MAIN_PERS), pers, "other"))
+QBN = {"S": "Shotgun", "U": "Under center", "P": "Pistol"}
+qbn = d.qb.map(QBN)
+d["form_lab"] = np.where(d.is_empty == True, "Empty", qbn)  # noqa: E712  (every empty-backfield alignment is one group)
+d["yl6"] = right_closed_bin(d.yardline_100.to_numpy(float), [0, 10, 20, 40, 60, 80, 100])
+d["sd7"] = right_closed_bin(d.score_differential.to_numpy(float), [-100, -17, -9, -4, 3, 8, 16, 100])
+d = d.sort_values(["game_id", "defteam", "play_id"]).reset_index(drop=True)
+d["def_game"] = d.defteam + "_" + d.game_id
+d["lag_bl"] = d.groupby("def_game").bl_f.shift()
+d["lag_epa"] = d.groupby("def_game").epa.shift()
+d["expl_f"], d["fd_f"] = d.expl.astype(float), d.fd.astype(float)
+
+# 6.1 third down side by side (same offense, same game; one blitz term per situation)
+for yv, nm in [("fd_f", "conv"), ("sack", "sack"), ("expl_f", "explosive")]:
+    b, se, p = fe_ols(d, yv, [f"sp{i}" for i in range(7)] + ["ydstogo"], ["off_game", "cell"])
+    for i, s_ in enumerate(SITS):
+        if s_.startswith("3rd"):
+            R[f"eq.third.{s_}.{nm}"], R[f"eq.third.{s_}.{nm}.p"] = b[i], p[i]
+for s_ in ["3rd & 1-4", "3rd & 5-9", "3rd & 10+"]:
+    g = d[d.sit == s_]
+    R[f"eq.third.{s_}.n"], R[f"eq.third.{s_}.conv_rate"] = len(g), g.fd_f.mean()
+
+# 6.2 serial correlation of each provider's own calls
+for k, era in [("ngs", d.season <= 2021), ("ftn", d.season >= 2022)]:
+    full = d[era].copy()
+    g = full[full.lag_bl.notna()].copy()
+    b, se, p = fe_ols(g, "bl_f", ["lag_bl", "ydstogo"], ["def_season", "cell"])
+    R[f"eq.serial.{k}.ds"], R[f"eq.serial.{k}.ds.p"] = b[0], p[0]
+    g["lag_won"] = g.lag_bl * (g.lag_epa < 0)
+    b, se, p = fe_ols(g, "bl_f", ["lag_bl", "lag_won", "ydstogo"], ["def_season", "cell"])
+    R[f"eq.serial.{k}.won"], R[f"eq.serial.{k}.won.p"] = b[1], p[1]
+    b, se, p = fe_ols(g, "bl_f", ["lag_bl", "ydstogo"], ["def_game", "cell"], nested=("off_game", "def_game"))
+    within, within_se = b[0], se[0]
+    # placebo: the same 20 random shuffles (seed 2026, defense-games in sorted order, plays in game order)
+    rng = np.random.default_rng(2026)
+    keys, inv = np.unique(full.def_game.to_numpy(), return_inverse=True)
+    order = np.argsort(inv, kind="stable")
+    bounds = np.searchsorted(inv[order], np.arange(len(keys) + 1))
+    vals = full.bl_f.to_numpy()
+    est = []
+    for _ in range(20):
+        sh = vals.copy()
+        for j in range(len(keys)):
+            idx = order[bounds[j]:bounds[j + 1]]
+            sh[idx] = rng.permutation(vals[idx])
+        f_ = full.assign(bl_s=sh)
+        f_["lag_s"] = f_.groupby("def_game").bl_s.shift()
+        f_ = f_[f_.lag_s.notna()]
+        est.append(fe_ols(f_, "bl_s", ["lag_s", "ydstogo"], ["def_game", "cell"], nested=("off_game", "def_game"))[0][0])
+    R[f"eq.serial.{k}.within"], R[f"eq.serial.{k}.placebo"] = within, np.mean(est)
+    R[f"eq.serial.{k}.z"] = (within - np.mean(est)) / within_se
+
+CATS = ["sit", "yl6", "sd7", "qtr", "pers_grp", "form_lab"]
+
+
+def loo_rate(frame):
+    """The defense's blitz rate in its other games that season."""
+    s_ = frame.groupby("def_season").bl_f.transform("sum") - frame.groupby(["def_season", "game_id"]).bl_f.transform("sum")
+    n_ = frame.groupby("def_season").bl_f.transform("size") - frame.groupby(["def_season", "game_id"]).bl_f.transform("size")
+    return (s_ / n_).fillna(frame.bl_f.mean())
+
+
+# 6.2 pre-snap model of the FTN call, 2022-2025, each season predicted from the other three
+F = d[d.season.between(2022, 2025) & d.lag_bl.notna()].copy()
+F["loo"] = loo_rate(F)
+XF = np.column_stack([onehot(F, CATS), F.ydstogo.clip(upper=20), F.loo, F.lag_bl])
+yF = F.bl_f.to_numpy()
+ph = np.zeros(len(F))
+for yr in range(2022, 2026):
+    te = (F.season == yr).to_numpy()
+    ph[te] = logit_pred(logit_fit(XF[~te], yF[~te]), XF[te])
+F["ph"] = ph
+R["eq.pred.n"], R["eq.pred.auc"], R["eq.pred.auc_rate"] = len(F), auc(yF, ph), auc(yF, F.loo.to_numpy())
+F["phc"] = (F.ph - F.ph.mean()) / 0.10
+F["bxp"] = F.bl_f * F.phc
+b, se, p = fe_ols(F, "epa", ["bl_f", "bxp", "phc", "ydstogo"], ["off_game", "cell"])
+R["eq.pred.slope"], R["eq.pred.slope.p"] = -b[1], p[1]
+q1, q2 = np.quantile(F.ph, [1 / 3, 2 / 3])
+for lab, m in [("least", F.ph <= q1), ("middle", (F.ph > q1) & (F.ph <= q2)), ("most", F.ph > q2)]:
+    g = F[m]
+    b, se, p = fe_ols(g, "epa", ["bl_f", "ydstogo"], ["off_game", "cell"])
+    R[f"eq.pred.{lab}.n"], R[f"eq.pred.{lab}.rate"], R[f"eq.pred.{lab}.edge"], R[f"eq.pred.{lab}.se"] = len(g), g.bl_f.mean(), -b[0], se[0]
+
+# 6.3 out of sample: pick situation-by-score cells on 2016-2023, check on 2024-2026
+d["sstate"] = np.where(d.score_differential <= -9, "T", np.where(d.score_differential >= 9, "L", "W"))
+d["ocell"] = d.sit + "/" + d.sstate
+TR, TE = d[d.season <= 2023], d[d.season >= 2024]
+cell_rows = []
+for c, g in TR.groupby("ocell"):
+    if len(g) < 1000:
+        continue
+    b, se, p = fe_ols(g, "epa", ["p_one", "ydstogo"], FE3)
+    gt = TE[TE.ocell == c]
+    te_edge = -fe_ols(gt, "epa", ["p_one", "ydstogo"], FE3)[0][0] if len(gt) >= 300 else np.nan
+    cell_rows.append((c, -b[0], p[0], te_edge))
+cdf = pd.DataFrame(cell_rows, columns=["c", "tr", "p", "te"])
+pick = set(cdf[(cdf.tr > 0) & (cdf.p < 0.10)].c)
+R["eq.oos.cells"], R["eq.oos.picked"] = len(cdf), len(pick)
+R["eq.oos.train_edge"] = cdf[cdf.c.isin(pick)].tr.iloc[0]
+T2 = TE[TE.ocell.isin(set(cdf.c))].copy()
+T2["inp"] = T2.ocell.isin(pick).astype(float)
+T2["bp_"] = T2.p_one * T2.inp
+b, se, p = fe_ols(T2[T2.inp == 1], "epa", ["p_one", "ydstogo"], FE3)
+R["eq.oos.test_edge"], R["eq.oos.test_edge.ci_low"], R["eq.oos.test_edge.ci_high"] = -b[0], -b[0] - 1.96 * se[0], -b[0] + 1.96 * se[0]
+R["eq.oos.test_n"] = int((T2.inp == 1).sum())
+R["eq.oos.test_other"] = -fe_ols(T2[T2.inp == 0], "epa", ["p_one", "ydstogo"], FE3)[0][0]
+R["eq.oos.diff.p"] = fe_ols(T2, "epa", ["p_one", "bp_", "ydstogo"], FE3)[2][1]
+TRc = TR[TR.ocell.isin(set(cdf.c))]
+R["eq.oos.rate_train_picked"], R["eq.oos.rate_test_picked"] = TRc[TRc.ocell.isin(pick)].p_one.mean(), T2[T2.inp == 1].p_one.mean()
+R["eq.oos.rate_train_other"], R["eq.oos.rate_test_other"] = TRc[~TRc.ocell.isin(pick)].p_one.mean(), T2[T2.inp == 0].p_one.mean()
+ok_ = cdf.te.notna()
+R["eq.oos.cells_tested"] = int(ok_.sum())
+R["eq.oos.corr"] = stats.pearsonr(cdf.tr[ok_], cdf.te[ok_])[0]
+R["eq.oos.rank_corr"] = stats.spearmanr(cdf.tr[ok_], cdf.te[ok_])[0]
+
+# 6.4 win probability, 4th quarter within 8 points
+LT = d[(d.qtr == 4) & (d.score_differential.abs() <= 8) & d.wpa.notna()].copy()
+LT["st"] = np.where(LT.score_differential > 0, "trails", np.where(LT.score_differential < 0, "leads", "tied"))
+for k, g in [("all", LT), ("trails", LT[LT.st == "trails"]), ("tied", LT[LT.st == "tied"]), ("leads", LT[LT.st == "leads"])]:
+    bw, sw, pw_ = fe_ols(g, "wpa", ["p_one", "ydstogo"], FE3)
+    be, s_e, pe = fe_ols(g, "epa", ["p_one", "ydstogo"], FE3)
+    R[f"eq.wp.{k}.n"], R[f"eq.wp.{k}.rate"] = len(g), g.p_one.mean()
+    R[f"eq.wp.{k}.wpa"], R[f"eq.wp.{k}.wpa.p"] = -100 * bw[0], pw_[0]
+    R[f"eq.wp.{k}.epa"], R[f"eq.wp.{k}.epa.p"] = -be[0], pe[0]
+LT["bl_lead"], LT["bl_tied"] = LT.p_one * (LT.st == "leads"), LT.p_one * (LT.st == "tied")
+R["eq.wp.lead_vs_trail.p"] = fe_ols(LT, "wpa", ["p_one", "bl_lead", "bl_tied", "ydstogo"], FE3)[2][1]
+
+# 4.7 propensity weighting, 2016-2025, calls as charted
+PW = d[d.season <= 2025].copy()
+PW["lag_f"] = PW.lag_bl.fillna(PW.groupby("def_season").bl_f.transform("mean"))
+PW["loo"] = loo_rate(PW)
+PW["era22"] = (PW.season >= 2022).astype(int)
+XP = np.column_stack([onehot(PW, CATS + ["era22"]), PW.ydstogo.clip(upper=20), PW.loo, PW.lag_f])
+yP = PW.bl_f.to_numpy()
+ps_ = logit_pred(logit_fit(XP, yP), XP)
+R["eq.ps.n"], R["eq.ps.auc"] = len(PW), auc(yP, ps_)
+keep = (ps_ >= 0.02) & (ps_ <= 0.98)
+K = PW[keep].assign(ps=ps_[keep])
+K["w"] = np.where(K.bl_f == 1, 1 / K.ps, 1 / (1 - K.ps))
+B1, B0 = K[K.bl_f == 1], K[K.bl_f == 0]
+R["eq.ps.edge"] = (B0.epa * B0.w).sum() / B0.w.sum() - (B1.epa * B1.w).sum() / B1.w.sum()
+R["eq.ps.raw"] = B0.epa.mean() - B1.epa.mean()
+# weighted least squares of EPA on the call, CRV1 by game (G/(G-1) * (n-1)/(n-k))
+Kd = K[K.epa.notna()]
+Xw = np.column_stack([np.ones(len(Kd)), Kd.bl_f])
+wv, yv = Kd.w.to_numpy(), Kd.epa.to_numpy()
+XtWX = (Xw * wv[:, None]).T @ Xw
+bw = np.linalg.solve(XtWX, (Xw * wv[:, None]).T @ yv)
+u = (Xw * (wv * (yv - Xw @ bw))[:, None])
+gcodes = pd.factorize(Kd.game_id)[0]
+Sg = np.zeros((gcodes.max() + 1, 2))
+np.add.at(Sg, gcodes, u)
+Gn, nn = gcodes.max() + 1, len(Kd)
+Ainv = np.linalg.inv(XtWX)
+Vc = Ainv @ (Sg.T @ Sg) @ Ainv * Gn / (Gn - 1) * (nn - 1) / (nn - 2)
+R["eq.ps.se"] = np.sqrt(Vc[1, 1])
+R["eq.ps.p"] = 2 * stats.t.sf(abs(bw[1] / R["eq.ps.se"]), Gn - 1)
+
+
+def std_diff(col, weighted):
+    a_, c_ = K[K.bl_f == 1], K[K.bl_f == 0]
+    ma = (a_[col] * a_.w).sum() / a_.w.sum() if weighted else a_[col].mean()
+    mc = (c_[col] * c_.w).sum() / c_.w.sum() if weighted else c_[col].mean()
+    return (ma - mc) / np.sqrt((a_[col].var() + c_[col].var()) / 2)
+
+
+R["eq.ps.smd_def.before"], R["eq.ps.smd_def.after"] = std_diff("loo", False), std_diff("loo", True)
+
+# Appendix A
+R["data.games"], R["data.reg.n"], R["data.post.n"] = d.game_id.nunique(), (d.season_type == "REG").sum(), (d.season_type == "POST").sum()
+for yr, g in d.groupby("season"):
+    R[f"data.season.{yr}.games"], R[f"data.season.{yr}.reg"], R[f"data.season.{yr}.post"] = g.game_id.nunique(), (g.season_type == "REG").sum(), (g.season_type == "POST").sum()
+
+# 6.5 many comparisons over the subgroup tests, from the p-values recomputed above
+MCK = ([f"def.sit.c.{s_}.p" for s_ in SITS] + [k for k in R if k.startswith("joint_model.") and k.endswith(".p")]
+       + [f"rush_model.a.{k}.p" for k in ["sim", "five", "six", "d8"]] + [f"off.design.{k}.p" for k in DESIGNS]
+       + [f"qb.within_game.{k}.p" for k in ARCH] + ["qb.cont.edge.mob.p", "qb.cont.edge.ttt.p"])
+pv = [(R[k], k) for k in MCK]
+m_ = len(pv)
+srt = sorted(pv)
+bhq, holm = {}, {}
+run = 1.0
+for i in range(m_ - 1, -1, -1):  # step-up: q_i = min over j >= i of p_j * m / j
+    run = min(run, srt[i][0] * m_ / (i + 1))
+    bhq[srt[i][1]] = run
+run = 0.0
+for i in range(m_):  # step-down: max over j <= i of p_j * (m - j + 1)
+    run = max(run, min(1.0, srt[i][0] * (m_ - i)))
+    holm[srt[i][1]] = run
+R["eq.mc.m"], R["eq.mc.raw05"] = m_, sum(p_ < 0.05 for p_, _ in pv)
+R["eq.mc.bh10"], R["eq.mc.bh05"], R["eq.mc.holm05"] = sum(v < 0.10 for v in bhq.values()), sum(v < 0.05 for v in bhq.values()), sum(v < 0.05 for v in holm.values())
+for k in MCK:
+    R[f"eq.mc.q.{k}"], R[f"eq.mc.holm.{k}"] = bhq[k], holm[k]
+
+
 
 # ------------------------------------------------------------------ 5. compare with the paper
 def e3(x):
@@ -684,7 +985,9 @@ def e3(x):
 
 FMT = {"pct1": lambda x: f"{100 * x:.1f}%", "pct0": lambda x: f"{100 * x:.0f}%", "e3": e3, "f3": lambda x: f"{x:.3f}",
        "f2": lambda x: f"{x:.2f}", "int": lambda x: f"{int(round(x)):,}", "pval": lambda x: "<0.001" if x < 0.001 else f"{x:.3f}",
-       "pts1": lambda x: f"{100 * x:+.1f}"}
+       "pts1": lambda x: f"{100 * x:+.1f}", "less3": lambda x: f"{-x:.3f}"}
+for k_ in ["rush_model.a.sim", "rush_model.a.five", "rush_model.a.sim_vs_five"]:  # the same estimates, printed as "N fewer"
+    R[f"{k_}.fewer"] = R[f"{k_}.epa"]
 claims = pd.read_csv(CLAIMS_CSV, dtype={"printed": str})
 out = []
 for c in claims.itertuples():
