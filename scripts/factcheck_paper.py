@@ -684,7 +684,9 @@ def e3(x):
 
 FMT = {"pct1": lambda x: f"{100 * x:.1f}%", "pct0": lambda x: f"{100 * x:.0f}%", "e3": e3, "f3": lambda x: f"{x:.3f}",
        "f2": lambda x: f"{x:.2f}", "int": lambda x: f"{int(round(x)):,}", "pval": lambda x: "<0.001" if x < 0.001 else f"{x:.3f}",
-       "pts1": lambda x: f"{100 * x:+.1f}"}
+       "pts1": lambda x: f"{100 * x:+.1f}", "less3": lambda x: f"{-x:.3f}"}
+for k_ in ["rush_model.a.sim", "rush_model.a.five", "rush_model.a.sim_vs_five"]:  # the same estimates, printed as "N fewer"
+    R[f"{k_}.fewer"] = R[f"{k_}.epa"]
 claims = pd.read_csv(CLAIMS_CSV, dtype={"printed": str})
 out = []
 for c in claims.itertuples():

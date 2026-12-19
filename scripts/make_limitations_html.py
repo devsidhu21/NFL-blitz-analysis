@@ -48,7 +48,7 @@ rows = [
      "Who-rushes results exist only for 2022-2025 (FTN blitzer counts)."],
     ["Two charting eras (mostly resolved)", "Moderate", "Any result pooled across 2016-2026; trends across 2021-2022",
      "2022 plays charted by both: 86.9% agreement; NGS 26.9% blitzes vs FTN 20.2%; edge +0.024 (NGS) vs +0.010 (FTN).",
-     "Translated Next Gen Stats counts onto FTN's definition (paper Sections 1.5 and 3.7; harmonize_definitions.py). On one definition the 2016-2026 edge is +0.031 (95% CI +0.014 to +0.048); blitz rates held near 21% through 2022, so the 2021-2022 drop was a change of charting source, not of defenses. The edge after 2022 (+0.021) is smaller than before (+0.051), but the change is not statistically significant (p 0.15).",
+     "Translated Next Gen Stats counts onto FTN's definition (paper Sections 1.5 and 3.7; harmonize_definitions.py). On one definition the 2016-2026 edge is +0.031 (95% CI +0.014 to +0.048); blitz rates held near 21% through 2022, so the 2021-2022 drop was a change of charting source, not of defenses. The edge in 2022-2026 (+0.021) is smaller than in 2016-2021 (+0.051), but the change is not statistically significant (p 0.15).",
      "Whether defenses have adjusted since 2022 cannot be shown or ruled out with the data so far."],
     ["Translation assumes the 2022 mapping holds for 2016-2021", "Moderate", "All 2016-2021 rates and edges on one definition",
      "Each Next Gen Stats rusher count is replaced by the share FTN called a blitz in 2022 (5 rushers: 60%; 4 rushers: 3.5%). The mapping is stable within 2022 (by down and by half-season, translated rates within 1.2 points of FTN), but cannot be checked before 2022, when FTN did not chart.",
@@ -176,7 +176,7 @@ H.append(table(HDR, rows))
 H.append("<h2>6. How far the checking goes</h2>")
 rows = [
     ["Same author for analysis and checks", "Major", "Confidence in every number",
-     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 829 paper numbers and 50 quarterback labels with separate code (879 of 879 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
+     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 829 paper numbers and 50 quarterback labels with separate code (881 of 881 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
      "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (27.1% blitz rate, +0.024 edge) with their own code."],
     ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
      "Some sources were read from search-result text rather than opened; one (Burke 2008) could not be opened.", "Status of each source in the fact-check log.", "Open the 'Indexed' sources directly."],
