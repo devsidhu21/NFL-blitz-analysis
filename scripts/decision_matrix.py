@@ -148,3 +148,16 @@ keep = ["situation", "archetype", "dropbacks", "expected_blitzes", "blitz_rate",
 js = {"situations": SITS, "archetypes": ARCH, "formations": FORMS, "scores": SCORES, "threshold": THRESH, "min_blitzes": MIN_BLITZ, "fdr": FDR,
       "matrices": {f"{fo}||{sc}": json.loads(M[(M.formation == fo) & (M.score == sc)][keep].round(5).to_json(orient="records")) for fo in FORMS for sc in SCORES}}
 json.dump(js, open(f"{OUT}/matrix.json", "w"))
+
+# compact copy for the interactive call sheet (web/call_sheet/index.html loads data.json from its own folder)
+F = ["dropbacks", "expected_blitzes", "blitz_rate", "edge", "se", "p_value", "q_value", "target", "weight", "shrunk_edge", "sack_blitz", "sack_no_blitz",
+     "explosive_blitz", "explosive_no_blitz", "pressure_blitz", "pressure_no_blitz", "conv_blitz", "conv_no_blitz"]
+LC, CC = {"Blitz": "B", "Don't blitz": "N", "Mix": "M"}, {"Firm": "F", "Less certain": "L", "Too few plays": "T"}
+web = {"sits": SITS, "archs": ARCH, "forms": FORMS, "scores": SCORES, "fields": ["s", "a"] + F + ["lean", "cert"], "m": {}}
+for fo in FORMS:
+    for sc in SCORES:
+        web["m"][f"{fo}||{sc}"] = [[SITS.index(r.situation), ARCH.index(r.archetype)] + [None if pd.isna(getattr(r, f)) else round(float(getattr(r, f)), 4) for f in F]
+                                   + [LC[r.lean], CC[r.certainty]] for r in M[(M.formation == fo) & (M.score == sc)].itertuples()]
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "call_sheet")
+os.makedirs(WEB, exist_ok=True)
+json.dump(web, open(os.path.join(WEB, "data.json"), "w"), separators=(",", ":"))
