@@ -29,8 +29,8 @@ H = ["<h1>nfl blitz fact-check log</h1>",
 
 H.append("<h2>How to fact-check everything yourself (fastest path)</h2><ol>"
          f"<li><b>Every number in the paper draft (about 10 minutes, no setup).</b> Open the {a('nfl blitz paper fact-check notebook', NOTEBOOK_URL)} (it opens in Google Colab; sign in with your Google account) and choose Runtime, then Run all. "
-         "It downloads the raw public data, rebuilds the data set with code written separately from the analysis, recomputes all 831 numbers in the paper plus the 50 quarterback-season labels in Section 4.2, and marks each PASS or FAIL. For the run-play numbers (Sections 1.6 and 5.2) it also needs the Big Data Bowl 2020 train.csv from Kaggle. "
-         "Last run December 19, 2026: 881 of 881 PASS. A lookup cell lets you pull up any single number.</li>"
+         "It downloads the raw public data, rebuilds the data set with code written separately from the analysis, recomputes all 1,025 numbers in the paper plus the 52 quarterback-season labels in Section 4.2, and marks each PASS or FAIL. For the run-play numbers (Sections 1.6 and 5.2) it also needs the Big Data Bowl 2020 train.csv from Kaggle. "
+         "Last run December 19, 2026: 1,077 of 1,077 PASS. A lookup cell lets you pull up any single number.</li>"
          "<li><b>Outside sources (about 30 minutes).</b> Work down the Published statistics and Academic citations tables below. Each row gives the link, the exact claim, and what was found. Start with the figures the paper quotes as numbers: Opta (42.7% vs 31.5%), FTN team blitz rates, and ESPN's 2.36-second time to throw.</li>"
          "<li><b>Comparisons with other people's data.</b> The notebook also prints FTN's published 2023 and 2024 team blitz rates next to ours (all eight teams within 0.4 points in 2024; within 1.4 in 2023) and checks the Next Gen Stats time-to-throw input against ESPN.</li>"
          "<li><b>Research notes and data sheet.</b> verify_independent.py (in the folder) recomputes 217 values in the research notes from the raw files: 217 of 217 matched on November 28, 2026. It needs the analysis tables, so run build_dataset.py and analyze_blitz.py first.</li>"
@@ -43,8 +43,15 @@ H.append("<h2>Summary</h2><ul>"
          "<li><b>Published statistics:</b> 24 articles and data pages re-opened. 19 matched as written. Five needed corrections: one wrong season, two descriptions that went beyond what the source says, one missing season label, and one inference of ours that read as the source's claim.</li>"
          "<li><b>Academic citations:</b> 14 checked. Eight had incomplete or wrong bibliographic details (author names, titles, journal or pages), now fixed. The findings attributed to each paper matched. One source (Burke 2008) could not be opened because the archive site did not respond; its details come from a Cornell course blog that cites it.</li>"
          "<li><b>Replication:</b> an independent analysis in your Drive (groundwork_report.md, folder \"NFL Blitz Game Theory Research\") reproduced the main league-wide numbers to within about 0.01 EPA per play. It differs on two-back personnel; the collaboration notes doc explains why (fullbacks).</li>"
-         "<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks, Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, Section 1.6 on blitzes on run plays and Section 5 on the offense's side of the game, is recomputed by factcheck_paper.py from the raw files: 881 of 881 matched exactly at printed precision, including regression standard errors and p-values.</li>"
+         "<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks, Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, Section 1.6 on blitzes on run plays, Section 5 on the offense's side of the game, Section 4.7 on propensity weighting, Section 6 on further equilibrium tests and Appendix A on the data, is recomputed by factcheck_paper.py from the raw files: 1,077 of 1,077 (1,025 numbers and 52 labels) matched exactly at printed precision, including regression standard errors and p-values.</li>"
          "<li><b>Files:</b> earlier versions were moved to Drive trash after being superseded, or renamed \"ok to delete\" where Drive did not allow it. Use the files in the folder.</li></ul>")
+
+H.append("<h2>What changed in this version (further equilibrium tests, propensity weighting and the data appendix, December 19, 2026)</h2><ul>"
+         "<li><b>New sections.</b> 4.7 propensity weighting; 6.1 third down with conversion, sacks and big plays beside EPA; 6.2 serial correlation and predictability of blitz calls; 6.3 out of sample (cells picked on 2016-2023, checked on 2024-2026); 6.4 win probability late in close games; 6.5 Benjamini-Hochberg and Holm corrections over the paper's 29 subgroup tests; Appendix A on the data. Old 4.7 Limits is now 4.8.</li>"
+         "<li><b>How the new numbers are checked.</b> The logistic models (4.7, 6.2) are refit in factcheck_paper.py with its own Newton-Raphson routine and its own rebuild of every input (personnel group, formation, the defense's blitz rate in its other games, its previous call); predicted probabilities agree with the analysis to within 0.0000002. "
+         "Areas under the ROC curve are recomputed with the Mann-Whitney formula; the weighted regression's clustered standard error is computed by hand. Benjamini-Hochberg q-values and Holm-adjusted p-values are recomputed from the fact-check's own p-values.</li>"
+         "<li><b>One check that is not independent.</b> The shuffled placebo in 6.2 uses random shuffles. The fact-check repeats the same 20 shuffles (same seed, same order of defense-games and plays) with its own code, so it confirms the arithmetic, not that another set of shuffles gives the same average; the 20-shuffle average has a standard error of about 0.001, and a run with a different seed (7) moved it by 0.001 (2016-2021) and 0.002 (2022-2026), which would shift the reported z-scores (4.88 and 6.49) by under 0.6.</li>"
+         "<li><b>Fixes found while checking.</b> The first version of the analysis fit its logistic models with a solver that stopped before full convergence, and under pandas 3 a missing personnel or formation value was silently pooled with the baseline category. Both were fixed before any number was printed: the analysis now fits by iteratively reweighted least squares to a tight tolerance and treats a missing look as its own category, with every empty-backfield alignment pooled as one formation group.</li></ul>")
 
 H.append("<h2>What changed in this version (one blitz definition, sources, run plays and the offense's side, November 30 to December 2, 2026)</h2>")
 dv = [
@@ -135,7 +142,7 @@ arts = [
     ("PFF, Dissecting the most effective blitzing defenses from 2020", "https://pff.com/news/nfl-most-effective-blitzing-defenses-2020",
      "2020 third-down blitz rates and EPA by team (e.g., Dolphins 47%, 49ers 51%).", "Indexed. Matches."),
     ("PFF, team blitzing signature stats", "https://www.pff.com/team-blitzing/",
-     "An inside linebacker rushing instead of an outside linebacker counts as a blitz even in a four-man rush.", "Indexed. Matches."),
+     "An inside linebacker rushing instead of an outside linebacker counts as a blitz even in a four-man rush.", "Opened December 19, 2026. Matches."),
     ("PFF, Daire Carragher, Aug 13, 2026", "https://www.pff.com/news/nfl-preseason-2026-do-nfl-defenses-really-show-their-hand",
      "Steelers 19.8% preseason blitz rate (28th), 37.1% regular season (3rd), 2025 data.", "Opened. Season corrected to 2025."),
     ("Sharp Football Analysis, Dan Pizzuta, Oct 22, 2021", "https://www.sharpfootballanalysis.com/?p=44407",
@@ -146,8 +153,8 @@ arts = [
      "Team blitz rate, light box, heavy box and sub-package rates.", "Indexed. Column names match."),
     ("Yardbarker, NFL Defenses Are Bringing Blitzing Back (2024)", "https://www.yardbarker.com/nfl/articles/nfl_defenses_are_bringing_blitzing_back/s1_17304_41038171",
      "First time in a decade offenses averaged negative EPA per dropback vs blitzes (TruMedia); disguise and post-snap rotation.", "Indexed. Matches."),
-    ("Sports Info Solutions, Oct 31, 2024", "https://www.sportsinfosolutions.com/2024/10/31/brian-flores-the-bogeyman",
-     "Definition of simulated pressure; Vikings pressure similar with or without blitzing.", "Indexed. Matches."),
+    ("Sports Info Solutions, Brad Beatson, Oct 31, 2024", "https://www.sportsinfosolutions.com/2024/10/31/brian-flores-the-bogeyman",
+     "Definition of simulated pressure; Vikings pressure similar with or without blitzing.", "Definition opened December 19, 2026: matches ('a 4-man rush with a player dropping into coverage from an alignment that typically rushes'). Author added. The Vikings figure was not re-read."),
     ("MatchQuarters, Cody Alexander", "https://www.matchquarters.com/p/early-down-run-pressures-simulated-blitz-thresholds-saints-buccaneers-patriots",
      "Run-blitz rates above 25% hurt efficiency; best run-blitzing defenses at 18-24%.", "Indexed. Matches."),
     ("NFL.com Next Gen Stats, pressure in the 2023 season", "https://www.nfl.com/_amp/next-gen-stats-how-defensive-pressure-defined-the-2023-nfl-season",
@@ -173,7 +180,7 @@ arts = [
     ("The Scouting Academy, ITP Glossary: Cover 0 (Dan Hatman, Sep 23, 2015)", "https://scoutingacademy.com/itp-glossary-cover-0/",
      "Cover 0 is man coverage with zero deep defenders, normally behind a rush of six or more. Cited in the paper draft (replaces a Wikipedia link whose address pointed to the Cover 6 page).", "Opened. Matches."),
     ("ESPN, Four ways Dolphins QB Tua Tagovailoa can improve in 2024", "https://global.espn.com/nfl/story/_/id/39493805/four-ways-dolphins-qb-tua-tagovailoa-improve-2024",
-     "Tagovailoa's 2.36-second average time to throw was the fastest in the NFL in 2023 (Next Gen Stats). Used to check the time-to-throw input; our data has 2.36.", "Indexed. Matches. Note: PFF's 2023 QB Annual gives Tagovailoa 2.52 seconds (fourth-lowest) because PFF measures time to throw its own way; the paper uses Next Gen Stats throughout. https://www.pff.com/news/nfl-biggest-takeaways-2023-pff-qb-annual"),
+     "Tagovailoa's 2.36-second time to throw was the fastest in the NFL in 2023. Used to check the time-to-throw input; our Next Gen Stats data has 2.36.", "Opened December 19, 2026. Matches; the article does not name its data source, so the earlier note '(Next Gen Stats)' was removed. Note: PFF's 2023 QB Annual gives Tagovailoa 2.52 seconds (fourth-lowest) because PFF measures time to throw its own way; the paper uses Next Gen Stats throughout. https://www.pff.com/news/nfl-biggest-takeaways-2023-pff-qb-annual"),
     ("nflreadr, Next Gen Stats data dictionary", "https://nflreadr.nflverse.com/articles/dictionary_nextgen_stats.html",
      "avg_time_to_throw = average time from snap to throw on pass attempts, sacks excluded.", "Opened. Matches the definition in paper Section 4.2."),
     ("SumerSports team defense", "https://sumersports.com/teams/defensive/?mm-view=app",
@@ -183,10 +190,10 @@ H.append(table(["Source", "Claim in the doc", "Status"], [[a(s, u), E(c), E(st)]
 
 H.append("<h2>Academic citations</h2>")
 lit = [
-    ("Kovash and Levitt (2009), NBER WP 15347", "https://www.nber.org/papers/w15347", "125,000 NFL play calls (2001-2005); teams pass less than minimax implies; negative serial correlation.", "Indexed from NBER abstract and PDF."),
+    ("Kovash and Levitt (2009), NBER WP 15347", "https://www.nber.org/papers/w15347", "125,000 NFL play calls (2001-2005); teams pass less than minimax implies; negative serial correlation.", "Opened December 19, 2026 (NBER abstract). Matches."),
     ("McGarrity and Linnen (2010), Southern Economic Journal 76(3), 791-810", "https://ideas.repec.org/a/wly/soecon/v76y2010i3p791-810.html", "2006 QB injuries, 11 teams; pass rate unchanged with backup QB.", "Opened (IDEAS abstract). Details added."),
     ("Emara, Owens, Smith and Wilmer (2017), J. Behavioral and Experimental Economics 69, 125-132", "https://mpra.ub.uni-muenchen.de/67862/", "3,455 games 2000-2012; negative serial correlation; exploitable.", "Indexed from MPRA and RePEc."),
-    ("Chiappori, Levitt and Groseclose (2002), AER 92(4), 1138-1151", "https://econpapers.repec.org/RePEc:aea:aecrev:v:92:y:2002:i:4:p:1138-1151", "Penalty kicks; mixed-strategy test with heterogeneous players.", "Indexed from EconPapers."),
+    ("Chiappori, Levitt and Groseclose (2002), AER 92(4), 1138-1151", "https://www.aeaweb.org/articles?id=10.1257/00028280260344678", "Penalty kicks; mixed-strategy test with heterogeneous players.", "Opened December 19, 2026: AEA page confirms authors and details; the full text (scispace.com copy) concludes the authors 'cannot reject that players optimally choose strategies, conditional on the opponent's behavior.' Matches."),
     ("Walker and Wooders (2001), AER 91(5), 1521-1538", "https://ideas.repec.org/a/aea/aecrev/v92y2002i4p1138-1151.html", "Minimax play at Wimbledon.", "Indexed from the reference list on IDEAS (link shows the list)."),
     ("Levitt, List and Reiley (2010), Econometrica 78(4), 1413-1434", "https://www.nber.org/papers/w15609.pdf", "Professionals did not play minimax in lab games.", "Opened (NBER working-paper version)."),
     ("Burke (2008), Game Theory and Run/Pass Balance, Advanced NFL Stats", "http://archive.advancedfootballanalytics.com/2008/06/game-theory-and-runpass-balance.html", "Indifference condition applied to run/pass.", "Could not open (archive site did not respond). Title, author, date and URL taken from a Cornell course blog that cites it: https://blogs.cornell.edu/info2040/2019/09/25/game-theory-in-american-football-play-calling"),

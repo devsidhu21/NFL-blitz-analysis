@@ -135,7 +135,7 @@ def main():
     qrc = qrob[qrob.spec.str.startswith("(c)")].set_index("situation")
     H.append(f"<li><b>Defenses choose whom to blitz, but that does not explain the edge.</b> In the same situation, defenses blitz mobile quarterbacks who extend plays {qsel.loc['Mobile, extends plays'].Estimate*100:+.1f} points more often than quick-release pocket passers. "
              f"Comparing blitzes with non-blitzes against the same offense in the same game, the edge is {e3(qrc.loc['All dropbacks'].blitz_edge)} overall, {e3(qrc.loc['1st down'].blitz_edge)} on 1st down and {e3(qrc.loc['3rd & 10+'].blitz_edge)} on 3rd & 10+, "
-             f"about the same as without quarterback controls. Blitzing paid least against quick-release pocket passers ({e3(qa.loc['Pocket passer, quick release'].edge)}) and most against mobile quarterbacks, but those differences are not statistically significant.</li>")
+             f"about the same as without quarterback controls. Blitzing paid least against quick-release pocket passers ({e3(qa.loc['Pocket passer, quick release'].edge)}) and about the same against every other group, but those differences are not statistically significant, and continuous measures of mobility and time to throw show no significant change either.</li>")
     tcx = r("team_season_by_coarse_bucket")
     fullc = tcx.groupby(["season", "coarse"]).shrink_weight.max()
     H.append(f"<li><b>Team-level blitz edges in a single season are mostly noise.</b> When each team-season's blitz edge is shrunk toward the league value by its standard error (empirical Bayes), every team shrinks all the way back to the league value in {int((fullc == 0).sum())} of the {len(fullc)} season-by-situation cells. "
@@ -151,7 +151,7 @@ def main():
     H.append("<p>Testable predictions:</p><ol>"
              "<li>Within each down-and-distance situation, EPA allowed when blitzing equals EPA allowed when not blitzing (blitz edge = 0).</li>"
              "<li>Across teams in the same situation, a team's blitz rate should be unrelated to its blitz edge. A positive relation suggests some defenses have better blitz packages (heterogeneous skill); a negative one suggests diminishing returns to blitzing more.</li>"
-             "<li>Blitz calls should not be predictable from pre-snap information or from the previous play (serial independence). This is a next step; it needs a model of blitz probability.</li></ol>")
+             "<li>Blitz calls should not be predictable from pre-snap information or from the previous play (serial independence). The paper (Section 6.2) tests this: calls streak within games and are moderately predictable, but predictable blitzes paid no less.</li></ol>")
     H.append("<p>Choice of payoff matters. Mean EPA is the default, but first-down rate is the natural payoff on 3rd and 4th down, success rate captures early-down efficiency, and win probability added matters late in close games, where a defense may prefer lower variance even at a cost in mean EPA. The data tables report all four.</p>")
 
     # ---- Data
@@ -274,13 +274,16 @@ def main():
     # ---- Quarterback archetypes
     qcut = pd.read_csv(f"{OUT}/qb/archetype_cutoffs.csv").iloc[0]
     qe = pd.read_csv(f"{OUT}/qb/blitz_by_archetype_by_era.csv").set_index(["era", "archetype"])
+    qflip = pd.read_csv(f"{OUT}/qb/archetype_flip_rates.csv").iloc[0]
     ARCH = ["Pocket passer, quick release", "Pocket passer, holds the ball", "Mobile, quick release", "Mobile, extends plays", "Backup / low volume"]
     H.append("<h2>Quarterback archetypes: who gets blitzed, and does it change the answer?</h2>")
     H.append(f"<p>Defenses pick their blitzes knowing who the quarterback is, so the blitz edge could partly reflect which quarterbacks were blitzed. Each quarterback-season is sorted by two measures: "
              f"<b>mobility</b>, the share of his plays that end with him running (scrambles plus designed runs, from play-by-play), and <b>release speed</b>, his Next Gen Stats average time to throw (snap to throw, sacks excluded; {a('NGS data dictionary', 'https://nflreadr.nflverse.com/articles/dictionary_nextgen_stats.html')}). "
              f"Among the {int(qcut.qualifying_qb_seasons)} quarterback-seasons with 150+ dropbacks, the top 30% in mobility (at least {pct(qcut.mobility_cut_70th_pct)} of plays) are mobile, and those below the median time to throw ({qcut.time_to_throw_median:.2f} s) have a quick release. "
-             f"Lower-volume quarterback-seasons form a backup group. The labels match common descriptions (Brady, Brees and Tagovailoa: quick-release pocket passers; Mahomes and Stroud: pocket passers who hold the ball; Kyler Murray 2019-2022: mobile, quick release; Lamar Jackson and Josh Allen: mobile, extends plays), "
-             f"and Tagovailoa's 2023 time to throw in the data (2.36 s) matches the league-fastest figure {a('ESPN reported', 'https://global.espn.com/nfl/story/_/id/39493805/four-ways-dolphins-qb-tua-tagovailoa-improve-2024')}.</p>")
+             f"Lower-volume quarterback-seasons form a backup group. The labels match common descriptions (Brady, Brees and Tagovailoa: quick-release pocket passers; Mahomes and Stroud: pocket passers who hold the ball; Kyler Murray 2019-2023: mobile, quick release; Lamar Jackson and Josh Allen: mobile, extends plays), "
+             f"and Tagovailoa's 2023 time to throw in the data (2.36 s) matches the league-fastest figure {a('ESPN reported', 'https://global.espn.com/nfl/story/_/id/39493805/four-ways-dolphins-qb-tua-tagovailoa-improve-2024')}. "
+             f"To stop quarterbacks near a cut-off from switching groups on small changes, a quarterback within {pct(qflip.buffer_mobility)} of plays of the mobility cut-off or {qflip.buffer_ttt_s:.2f} s of the time-to-throw median keeps the side he was on the season before, and switches after a second straight season on the other side; "
+             f"that lowers the share of labels that change between back-to-back seasons from {pct(qflip.flip_rate_raw)} to {pct(qflip.flip_rate_buffered)}.</p>")
     rows = []
     for k in ARCH:
         x = qa.loc[k]
@@ -451,16 +454,14 @@ def main():
 
     # ---- Next steps
     H.append("<h2>Next steps for the paper</h2><ol>"
-             "<li>Model blitz probability from pre-snap information (down, distance, personnel, formation, score, time) for each defense, then test whether offenses do better against predictable blitzes (prediction 3).</li>"
-             "<li>Test serial correlation in blitz calls within drives, following Kovash and Levitt.</li>"
+             "<li>Done in the paper (December 19, 2026): predictability and serial correlation (6.2), out of sample (6.3), win probability late in close games (6.4), many-comparisons corrections (6.5), propensity weighting (4.7) and third-down conversion beside EPA (6.1).</li>"
              "<li>Pool team results by defensive coordinator (for example Flores 2023-2026) to get stable team-level blitz edges.</li>"
-             "<li>Propensity weighting: model each play's probability of a blitz from pre-snap information and reweight so blitzes and non-blitzes look alike before comparing them (a further check on selection beyond the quarterback controls).</li>"
-             "<li>Use win probability added as the payoff for 4th-quarter and two-minute situations.</li>"
+             "<li>Split the win-probability check by two-minute situations once more seasons are in.</li>"
              "<li>Look for run-blitz data (tracking data from the Big Data Bowl, or a charting source that marks blitzes on runs) to cover the run side of the game.</li></ol>")
 
     # ---- Fact-check
     H.append("<h2>How these numbers were checked</h2><ul>"
-             "<li>Every number in this doc was produced by code from the nflverse files, not typed by hand. A second, separately written script (verify_independent.py, in this folder) re-read the raw files and recomputed 217 of the quoted values across 2016-2026: all 217 matched (re-run November 28, 2026 after the quarterback analysis was added).</li><li>Every number printed in the paper draft (829 numbers, plus 50 quarterback-season labels) is recomputed from the raw data by factcheck_paper.py, written separately from the analysis code: 879 of 879 matched. The fact-check notebook in this folder runs that check in Google Colab with no setup; the fact-check log explains how to use it.</li>"
+             "<li>Every number in this doc was produced by code from the nflverse files, not typed by hand. A second, separately written script (verify_independent.py, in this folder) re-read the raw files and recomputed 217 of the quoted values across 2016-2026: all 217 matched (re-run November 28, 2026 after the quarterback analysis was added).</li><li>Every number printed in the paper draft (1,025 numbers, plus 52 quarterback-season labels) is recomputed from the raw data by factcheck_paper.py, written separately from the analysis code: 1,077 of 1,077 matched (December 19, 2026). The fact-check notebook in this folder runs that check in Google Colab with no setup; the fact-check log explains how to use it.</li>"
              "<li>Team blitz rates were checked against FTN's published 2023 and 2024 rates and Opta's 2026 rates, and the two charting sources were compared play by play on 2022 (Validation and Bridge 2022 tabs of the data tables).</li>"
              "<li>An independent analysis by another collaborator (groundwork_report.md, 2022-2025) reproduced the main league-wide results for those seasons; see the collaboration notes in this folder.</li>"
              f"<li>Every published statistic and paper cited above was re-opened at its source; the {a('nfl blitz fact-check log', FACTLOG_URL)} lists each claim, its link and what was verified or corrected.</li></ul>")
