@@ -229,9 +229,10 @@ H.append("<h2>Abstract</h2>")
 H.append(
     "<p>On every passing down, a defensive coordinator decides whether to blitz, sending five or more pass rushers, or to rush four or fewer and keep more defenders in coverage, "
     "without knowing what the offense has called. Game theory predicts that if both sides play optimally, the defense will mix its calls so that blitzing and not blitzing give up the same expected points in each situation. "
-    f"We test that prediction on {V('all.n', N, 'int')} NFL dropbacks from 2016 through November 26, 2026, using play-level pass-rusher counts from NFL Next Gen Stats (2016-2021) and FTN Data (2022-2026). "
-    f"Defenses blitzed on {pct('all.blitz_rate', BR)} of dropbacks. Blitzes gave up {f3('all.edge', E)} fewer expected points per dropback than non-blitzes (95% CI {f3('all.edge.ci_low', ELO)} to {f3('all.edge.ci_high', EHI)}), "
-    "a small edge concentrated on first down and on third down with ten or more yards to go, where it holds after controls for offense, defense, field position, score and quarter. "
+    f"We test that prediction on {V('all.n', N, 'int')} NFL dropbacks from 2016 through November 26, 2026, using play-level pass-rusher counts from NFL Next Gen Stats (2016-2021) and FTN Data (2022-2026), with Next Gen Stats' counts translated onto FTN's definition using the 2022 season both providers charted. "
+    f"On that one definition, defenses blitzed on {pct('def.era.one.rate', deras.loc['one'].blitz_rate)} of dropbacks. With controls for offense, defense, field position, score and quarter, blitzes gave up fewer expected points than non-blitzes: "
+    f"the blitz edge is {e3('def.era.one.edge', deras.loc['one'].edge)} EPA per dropback (95% CI {e3('def.era.one.ci_low', deras.loc['one'].ci_low)} to {e3('def.era.one.ci_high', deras.loc['one'].ci_high)}), "
+    "a small edge concentrated on first down and on third down with ten or more yards to go. "
     f"Among the common offensive looks, blitzing paid most when the quarterback was under center (edge {e3('formation_all.Under center.edge', form.loc['Under center'].blitz_edge)} EPA per play) and against play action ({e3('feature.Play action.edge', fy('Play action').blitz_edge)}), and least against screens ({e3('feature.Screen.edge', fy('Screen').blitz_edge)}). "
     f"Simulated pressures, four-man rushes that include a linebacker or defensive back, allowed {e3('rush_type.sim.epa', rt.loc['4 w/ blitzer (sim pressure)'].epa)} EPA per dropback in 2022-2025, "
     f"against {e3('rush_type.std4.epa', rt.loc['4-man (standard)'].epa)} for standard four-man rushes and {e3('rush_type.five.epa', rt.loc['5-man blitz'].epa)} for five-man blitzes, while matching the five-man blitz's pressure rate. "
@@ -239,9 +240,8 @@ H.append(
     "in these seasons, which players rushed mattered at least as much as how many, though the simulated-pressure and five-man estimates do not differ significantly. "
     f"Blitzes push outcomes toward both extremes: in 2016-2025, pressure rose from {pct('s10.pressure_no_blitz', pres_n)} to {pct('s10.pressure_blitz', pres_b)} of dropbacks and sacks from {pct('s10.sack_no_blitz', sack_n)} to {pct('s10.sack_blitz', sack_b)}, but plays of 20+ yards also rose, from {pct('s10.explosive_no_blitz', exp_n)} to {pct('s10.explosive_blitz', exp_b)}. "
     f"Defenses also choose whom to blitz: in the same situation, they blitzed mobile quarterbacks who extend plays {V('qb.sel.base.Mobile, extends plays', qsel.loc['Mobile, extends plays'].Estimate, 'pts1')} percentage points more often than quick-release pocket passers. "
-    f"The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game ({e3('qb.rob.c.All dropbacks.edge', qrob.loc[(SPECS[2], 'All dropbacks')].blitz_edge)} EPA per dropback). "
-    f"Translating Next Gen Stats' rusher counts into FTN's, using the 2022 season both providers charted, puts all eleven seasons on one definition: the edge is {e3('def.era.one.edge', deras.loc['one'].edge)} "
-    f"(95% CI {e3('def.era.one.ci_low', deras.loc['one'].ci_low)} to {e3('def.era.one.ci_high', deras.loc['one'].ci_high)}), blitz rates were about {pct('def.era.ngs_translated.rate', deras.loc['ngs_translated'].blitz_rate)} from 2016 to 2021 "
+    f"The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game (on the as-charted counts, {e3('qb.rob.c.All dropbacks.edge', qrob.loc[(SPECS[2], 'All dropbacks')].blitz_edge)} EPA per dropback). "
+    f"On the one definition, blitz rates were about {pct('def.era.ngs_translated.rate', deras.loc['ngs_translated'].blitz_rate)} from 2016 to 2021 "
     f"and {pct('def.season.2022.rate_one', dseas.loc[2022].blitz_rate_one_definition)} in 2022 before rising to {pct('def.season.2026.rate_one', dseas.loc[2026].blitz_rate_one_definition)} in 2026, "
     f"and the edge was smaller in 2022-2026 than in 2016-2021 ({e3('def.era.ftn.edge', deras.loc['ftn'].edge)} vs {e3('def.era.ngs_translated.edge', deras.loc['ngs_translated'].edge)}), though not significantly so. "
     f"Counting four-man rushes that include a linebacker or defensive back as blitzes, as PFF does, leaves the edge positive ({e3('def.who.who.edge', dwho.loc['who'].edge_all)} in 2022-2025). "
@@ -474,6 +474,8 @@ for k in ERA_KEYS:
                  f"{e3(f'def.era.{k}.ci_low', x.ci_low)} to {e3(f'def.era.{k}.ci_high', x.ci_high)}", V(f"def.era.{k}.p", x.p_value, "pval")])
 H.append(table(["Sample and definition", "Dropbacks", "Blitz rate", "Blitz edge", "95% CI", "p"], rows))
 H.append(f"<p>On one definition the eleven-season edge is {e3('def.era.one.edge', deras.loc['one'].edge)}, close to the mixed-definition {e3('def.era.mixed.edge', deras.loc['mixed'].edge)}, so the main finding does not depend on how the two providers count. "
+         f"As charted, without the translation, defenses blitzed on {pct('all.blitz_rate', BR)} of dropbacks, and the simple difference in means, with no controls, is {f3('all.edge', E)} fewer expected points per dropback for blitzes "
+         f"(95% CI {f3('all.edge.ci_low', ELO)} to {f3('all.edge.ci_high', EHI)}). The abstract leads with the one-definition figures because the as-charted rate mixes Next Gen Stats' higher count for 2016-2021 with FTN's for 2022-2026. "
          f"The edge was larger in 2016-2021 than in 2022-2026, but in a model that estimates both at once the change ({e3('def.change.edge', dchg.change_in_edge_2022_2026)}, standard error {f3('def.change.se', dchg.se_change)}) "
          f"is not statistically significant (p = {V('def.change.p', dchg.p_change, 'pval')}).</p>")
 rows = []
