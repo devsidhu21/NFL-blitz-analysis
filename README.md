@@ -36,7 +36,7 @@ All figures are for 2016 through November 26, 2026, regular season and playoffs,
 | `scripts/tendency_design.py` | An instrument based on blitz tendency, kept for the record. It fails its own validation and is not used in the paper. |
 | **Checks** | |
 | `scripts/verify_independent.py` | Recomputes the research-notes tables from the raw files with separate code (217 checks). |
-| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,077 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
+| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,074 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
 | `scripts/make_notebook.py` | Packages the fact-checker as a self-contained notebook. |
 | **Reports** | |
 | `scripts/make_paper_html.py` | Writes the paper draft and the registry of every number in it (`out/paper_claims.csv`). |
@@ -101,7 +101,7 @@ nflverse rebuilds play-by-play when its EPA model changes. After such a rebuild,
 
 ## Fact-checking
 
-Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 19, 2026) matched all 1,077 numbers and labels (1,025 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
+Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 19, 2026) matched all 1,074 numbers and labels (1,022 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
 
 ## Main limitations
 
