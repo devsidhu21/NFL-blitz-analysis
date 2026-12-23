@@ -69,7 +69,7 @@ p.note{font-size:15px;color:var(--mute);max-width:75ch}
 <body>
 <header class="band"><div class="wrap">
 <h1>Blitz call sheet</h1>
-<p id="lede">For most quarterbacks the numbers lean blitz on first down and third down, and toward mixing on second and long. Against quick-release pocket passers, early-down blitzes come out even. The firmest calls are against backups.</p>
+<p id="lede">Since 2022 the numbers lean slightly toward blitzing on first down, second and short, third and 10 or more, and fourth down, and toward mixing elsewhere. They do not differ reliably by quarterback type, and no single call is firm.</p>
 </div></header>
 
 <main class="band"><div class="wrap">
@@ -91,12 +91,12 @@ p.note{font-size:15px;color:var(--mute);max-width:75ch}
 <section class="det" id="det" aria-live="polite"></section>
 <section class="how">
 <h2>How to read it</h2>
-<p>Each cell is the <b>blitz edge</b>: expected points (EPA) the offense gained per dropback against no blitz minus against a blitz, so positive favors blitzing. It comes from 220,088 dropbacks (2016 through November 26, 2026) with every season on one blitz definition (5+ rushers), comparing plays with the same offense-season, defense-season, field position, score and quarter.</p>
+<p>Each cell is the <b>blitz edge</b>: expected points (EPA) the offense gained per dropback against no blitz minus against a blitz, so positive favors blitzing. It comes from 96,610 dropbacks (2022 through November 26, 2026), all charted by FTN (5+ rushers), comparing plays with the same offense-season, defense-season, field position, score and quarter.</p>
 <ul>
 <li><b>Lean</b> uses the stabilized edge: blitz above +0.02 EPA per dropback, don't blitz below −0.02, mix in between.</li>
 <li><b>Stabilized</b> means a thin cell is pulled toward its down-and-distance row by how noisy it is. Filtered views are pulled toward the main matrix the same way.</li>
-<li><b>Firm</b> cells pass a 10% false-discovery-rate correction across the 35 cells; dashed cells are suggestive. Hatched cells have fewer than 150 blitzes.</li>
-<li>Sack, pressure, big-play and conversion rates are as charted by each provider; pressure covers 2016-2025.</li>
+<li><b>Firm</b> cells pass a 10% false-discovery-rate correction across the 35 cells; dashed cells are suggestive. <b>No cell is firm right now</b>, so read the leans as a starting point, not a rule. Hatched cells have fewer than 150 blitzes.</li>
+<li>Sack, pressure, big-play and conversion rates use the same plays; pressure covers 2022-2025.</li>
 </ul>
 <p class="note">Formation and score filters show that look's own numbers, but no filter moved cells more than noise would, so the leans stay close to the main matrix. Expected points value field position, not clock or win probability; see Section 6.4 of the paper for late, close games.</p>
 <button class="copy" id="copy" type="button">Copy this matrix</button> <span id="copied" class="note"></span>
