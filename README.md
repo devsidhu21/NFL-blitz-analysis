@@ -2,19 +2,21 @@
 
 A game-theory study of when NFL defenses blitz and whether it pays, by down and distance, offensive personnel, formation and quarterback type.
 
-On every dropback a defensive coordinator chooses between a blitz (five or more pass rushers) and a standard rush (four or fewer, with seven or more in coverage), without knowing the offense's call. If both sides play optimally, game theory predicts the defense mixes its calls so that blitzing and not blitzing give up the same expected points in each situation. This repository tests that prediction on 220,088 NFL dropbacks from 2016 through November 26, 2026, and contains every script behind the paper's numbers, plus an independent fact-checker that recomputes them from the raw data.
+On every dropback a defensive coordinator chooses between a blitz (five or more pass rushers) and a standard rush (four or fewer, with seven or more in coverage), without knowing the offense's call. If both sides play optimally, game theory predicts the defense mixes its calls so that blitzing and not blitzing give up the same expected points in each situation. This repository tests that prediction on 96,610 NFL dropbacks from 2022 through November 26, 2026, with 123,478 from 2016–2021 as support, and contains every script behind the paper's numbers, plus an independent fact-checker that recomputes them from the raw data.
 
 Author: Devin Sidhu. Status: working paper draft, December 2026.
 
 ## Main findings
 
-All figures are for 2016 through November 26, 2026, regular season and playoffs, unless noted. "Blitz edge" means EPA allowed without a blitz minus EPA allowed with one, so a positive edge favors blitzing.
+Figures cover the regular season and playoffs. The first three findings and Section 7's matrix use 2022 through November 26, 2026; the others pool 2016 onward unless noted, and may be somewhat too favorable to the blitz for the reason in the third finding. "Blitz edge" means EPA allowed without a blitz minus EPA allowed with one, so a positive edge favors blitzing.
 
-- **Judged by expected points, defenses blitz a little less than equilibrium play would suggest.** With Next Gen Stats' 2016–2021 counts translated onto FTN's definition, defenses blitzed on 23.1% of dropbacks, and with controls for offense, defense, field position, score and quarter, blitzes gave up 0.031 fewer expected points per dropback (95% CI 0.014 to 0.048). The edge is small and concentrated on first down and on third down with 10 or more yards to go. As charted (mixed definitions), the blitz rate is 27.1% and the simple difference in means 0.024 (95% CI 0.011 to 0.037).
+- **Judged by expected points, defenses blitz a little less than equilibrium play would suggest, but the evidence is modest.** On the 96,610 dropbacks of 2022–2026, all charted by FTN, defenses blitzed 25.6% of the time, and with controls for offense, defense, field position, score and quarter, blitzes gave up 0.021 fewer expected points per dropback (95% CI 0.001 to 0.041). Propensity weighting gives +0.018 (p = 0.118).
+- **No single situation is established.** On 2022–2026 no down-and-distance group is significant on its own. On third and 10 or more, blitzes raise the sack rate by 4.5 points without lowering conversions.
+- **The 2016–2021 counts are support, not the headline.** Adding them raises the edge to +0.031, but on the 2022 plays both providers charted, the older counts overstate what a blitz does (sack effect +6.4 vs +1.6 points), because they partly record the play's result.
 - **The offensive look matters.** Among the common offensive looks, blitzing paid most against an under-center quarterback (+0.047 EPA per play) and against play action (+0.043), and least against screens (−0.059, which shrinks to −0.045 and loses significance after controls).
 - **Who rushes matters at least as much as how many.** In 2022–2025, simulated pressures (four-man rushes that include a linebacker or defensive back) allowed −0.021 EPA per dropback, against +0.031 for standard four-man rushes and +0.029 for five-man blitzes, and matched the five-man blitz's pressure rate. With controls for offense, defense and situation, simulated pressures gave up 0.055 fewer EPA per dropback than standard four-man rushes (p = 0.013), against 0.018 fewer for five-man blitzes; the simulated-pressure vs five-man gap is not significant (p = 0.128). FTN records who rushed, not the pre-snap disguise.
 - **Blitzes widen the range of outcomes.** Pressure rises from 28.8% to 40.1% of dropbacks and sacks from 5.6% to 8.1%, but plays of 20+ yards also rise, from 7.8% to 9.4%.
-- **Quarterbacks.** In the same situation, defenses blitz mobile quarterbacks who extend plays 4.1 percentage points more often than quick-release pocket passers. The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game (+0.028).
+- **Quarterbacks.** In the same situation, defenses blitz mobile quarterbacks who extend plays 4.1 percentage points more often than quick-release pocket passers. The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game (+0.021 to +0.022 on 2022–2026).
 - **One blitz definition across all eleven seasons.** Rusher counts come from NFL Next Gen Stats for 2016–2021 and FTN Data for 2022–2026, and the two disagree on 13% of the 2022 plays both charted. Translating Next Gen Stats counts onto FTN's definition gives an edge of +0.031 (95% CI +0.014 to +0.048). On that definition, blitz rates were about 21% from 2016 through 2022, then rose to 31.1% in 2026. The edge in 2022–2026 is smaller than in 2016–2021 (+0.021 vs +0.051), but the change is not statistically significant. Counting four-man rushes with a linebacker or DB as blitzes, as PFF does, leaves the edge positive (+0.027 in 2022–2025).
 - **Run plays.** Public charting records blitzes only on dropbacks. The paper defines a run-play blitz as the same pre-snap call (five or more sent) and sets out two rules. Rule 1, a Big Data Bowl 2020 handoff flag, marks 19.7% of 2017–2019 runs; it moves with the defense's pass-blitz calls from game to game, but it also partly records the play's result, so run estimates are upper bounds. Rule 2, a pre-reaction tracking model, is written but has no data, because the 2024 and 2025 Big Data Bowl releases were withdrawn.
 - **The offense's side.** In 2017–2019, passing beat running by 0.130 EPA per play at the defense's actual blitz rate, so by EPA alone offenses ran too often. Against defenses that had blitzed more in earlier games, offenses called more screens (the one design that does better against a blitz) and less play action (the common design blitzes hurt most). The blitz edge is about the same behind man and zone coverage (2023–2025).
@@ -33,10 +35,12 @@ All figures are for 2016 through November 26, 2026, regular season and playoffs,
 | `scripts/harmonize_definitions.py` | Translates Next Gen Stats counts onto FTN's definition. Produces the translation table, stability checks, eras, season trend, situations and the who-rushes check. |
 | `scripts/offense_response.py` | The offense's side of the game: whether the run-play flag tracks blitz calls, run or pass against blitz or no blitz (2017–2019), pass designs (2022–2026), whether each side responds to the other's earlier-game tendencies, and man vs zone (2023–2025). Needs `out/bdb2020/run_outcomes_joined.csv` from the run-play scripts. |
 | `scripts/equilibrium_tests.py` | Propensity weighting (paper 4.7) and the further equilibrium tests of Section 6: third down with conversions, sacks and big plays beside EPA; serial correlation and predictability of blitz calls; an out-of-sample check (cells picked on 2016-2023, checked on 2024-2026); win probability late in close games. |
+| `scripts/lead_sample.py` | The headline sample, 2022–2026 on FTN's own counts: the 2022 check of the translated counts against FTN's call, plus situations, third down, win probability, propensity weighting, the look model and the quarterback models. |
+| `scripts/decision_matrix.py` | The Section 7 decision matrix on 2022–2026: blitz edge by situation and quarterback archetype, for every formation and score filter, with empirical-Bayes shrinkage, a blitz / mix / don't-blitz lean and a false-discovery-rate check. Writes the data for the interactive call sheet. |
 | `scripts/tendency_design.py` | An instrument based on blitz tendency, kept for the record. It fails its own validation and is not used in the paper. |
 | **Checks** | |
 | `scripts/verify_independent.py` | Recomputes the research-notes tables from the raw files with separate code (217 checks). |
-| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,077 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
+| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,244 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
 | `scripts/make_notebook.py` | Packages the fact-checker as a self-contained notebook. |
 | **Reports** | |
 | `scripts/make_paper_html.py` | Writes the paper draft and the registry of every number in it (`out/paper_claims.csv`). |
@@ -70,6 +74,8 @@ python run_blitz/bdb2020_snapshot_blitz.py
 python run_blitz/bdb2020_run_blitz_outcomes.py   # out/bdb2020/run_outcomes_joined.csv
 python scripts/offense_response.py          # out/offense/*.csv
 python scripts/equilibrium_tests.py         # out/eq/*.csv (propensity weighting, Section 6 tests)
+python scripts/lead_sample.py               # out/lead/*.csv (2022-2026 headline sample)
+python scripts/decision_matrix.py           # out/decision/*.csv, matrix.json (Section 7 decision matrix)
 
 python scripts/make_paper_html.py           # out/paper_draft.html, out/paper_claims.csv
 (cd out && BDB2020_TRAIN=../data/bdb2020/train.csv python ../scripts/factcheck_paper.py paper_claims.csv paper_claims_qb_examples.csv)
@@ -101,14 +107,14 @@ nflverse rebuilds play-by-play when its EPA model changes. After such a rebuild,
 
 ## Fact-checking
 
-Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 19, 2026) matched all 1,077 numbers and labels (1,025 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (27.1% blitz rate, +0.024 edge) would be the strongest check.
+Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 23, 2026) matched all 1,244 numbers and labels (1,192 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (25.6% blitz rate, +0.021 edge, 2022–2026) would be the strongest check.
 
 ## Main limitations
 
 - Blitzes are charted only on dropbacks, so the early-down conclusions apply to passes. The run-play flag partly records the play's result, so run-play estimates are upper bounds until it is checked against film or full tracking.
 - Blitz calls are not random. The controls rule out team, quarterback and same-game explanations, but not play-by-play reads.
-- The translation to one definition assumes the 2022 mapping between Next Gen Stats and FTN held for 2016–2021. It cannot be checked before 2022.
-- Recent-season situational estimates are imprecise. The pooled third-and-long result rests mostly on 2016–2021.
+- The translation to one definition assumes the 2022 mapping between Next Gen Stats and FTN held for 2016–2021. It cannot be checked before 2022, and within 2022 the translated counts overstate the blitz's effect, so results that use 2016–2021 are support only.
+- The headline interval only just excludes zero, and situation-level estimates on 2022–2026 are imprecise.
 - Many situation-by-look splits are reported, so some significant results are expected by chance.
 
 ## Data sources and attribution

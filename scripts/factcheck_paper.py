@@ -412,7 +412,7 @@ d["off_game"] = d.posteam + d.game_id
 d["qb_epa"] = d.groupby("qbs").epa.transform("mean")
 
 
-def fe_ols(frame, y, xcols, fes, cluster="game_id", nested=("off_game",)):
+def fe_ols(frame, y, xcols, fes, cluster="game_id", nested=("off_game",), kept=None):
     """Linear model with absorbed fixed effects (alternating projections), singletons dropped repeatedly,
     and CRV1 standard errors with the fixest/pyfixest small-sample convention:
     df_k = k + (sum of FE levels) - (number of FE - 1) - (levels of FE nested in the cluster) + (number of nested FE)."""
@@ -443,6 +443,14 @@ def fe_ols(frame, y, xcols, fes, cluster="game_id", nested=("off_game",)):
             g, info = cg(ZtZ, rhs, tol=1e-14, atol=0.0, maxiter=50000, M=pre)
         M[:, j] -= Z @ g
     yv, X = M[:, 0], M[:, 1:]
+    if kept is not None:  # drop regressors that the fixed effects make collinear (as pyfixest does), and report which stayed
+        keep_j = []
+        for j in range(X.shape[1]):
+            cand = keep_j + [j]
+            if np.linalg.matrix_rank(X[:, cand], tol=1e-8 * max(1.0, np.abs(X[:, cand]).max())) == len(cand):
+                keep_j.append(j)
+        X = X[:, keep_j]
+        kept.extend(keep_j)
     levels = [f[fe].nunique() for fe in fes]
     nested_fe = [fe for fe in fes if fe in nested]
     k_fe = sum(levels) - (len(fes) - 1 if len(fes) > 1 else 0)
@@ -952,10 +960,185 @@ R["data.games"], R["data.reg.n"], R["data.post.n"] = d.game_id.nunique(), (d.sea
 for yr, g in d.groupby("season"):
     R[f"data.season.{yr}.games"], R[f"data.season.{yr}.reg"], R[f"data.season.{yr}.post"] = g.game_id.nunique(), (g.season_type == "REG").sum(), (g.season_type == "POST").sum()
 
+
+# ------------------------------------------------------------------ 4g. Section 7 decision matrix (situation x QB archetype), written separately from decision_matrix.py
+def dm_fit(frame):
+    """Cell blitz terms (situation x archetype) and situation blitz terms, each in its own model; returns one row per cell."""
+    frame = frame.copy()
+    cols, keys = [], []
+    for i, s_ in enumerate(SITS):
+        for j, a_ in enumerate(ARCH):
+            m = ((frame.sit == s_) & (frame.arch == a_)).to_numpy()
+            if m.sum() > 1 and frame.p_one[m].std() > 0:
+                frame[f"dc{i}_{j}"] = m * frame.p_one
+                cols.append(f"dc{i}_{j}")
+                keys.append((s_, a_))
+    kj = []
+    bc, sc_, pc_ = fe_ols(frame, "epa", cols + ["ydstogo"], FE3, kept=kj)
+    keys = [keys[j] for j in kj if j < len(keys)]
+    scols = []
+    for i, s_ in enumerate(SITS):
+        if (frame.sit == s_).any():
+            frame[f"dsit{i}"] = (frame.sit == s_) * frame.p_one
+            scols.append((s_, f"dsit{i}"))
+    ks = []
+    bs, ss, ps = fe_ols(frame, "epa", [c for _, c in scols] + ["ydstogo"], FE3, kept=ks)
+    sedge = {scols[j][0]: -bs[n] for n, j in enumerate(ks) if j < len(scols)}  # a filter can leave a situation with no usable blitz term
+    out = []
+    for n, (s_, a_) in enumerate(keys):
+        m = (frame.sit == s_) & (frame.arch == a_)
+        out.append({"s": s_, "a": a_, "edge": -bc[n], "se": sc_[n], "p": pc_[n], "sit_edge": sedge.get(s_, np.nan), "eb": frame.p_one[m].sum()})
+    return pd.DataFrame(out)
+
+
+def dsl(dev, se):
+    """DerSimonian-Laird between-cell variance."""
+    w = 1 / se ** 2
+    mu = (w * dev).sum() / w.sum()
+    Q = (w * (dev - mu) ** 2).sum()
+    return max(0.0, (Q - (len(dev) - 1)) / (w.sum() - (w ** 2).sum() / w.sum()))
+
+
+DMm = dm_fit(d[d.season >= 2022])  # the matrix uses 2022-2026, where FTN charted every play
+t2 = dsl(DMm.edge - DMm.sit_edge, DMm.se)
+DMm["w"] = t2 / (t2 + DMm.se ** 2)
+DMm["shr"] = DMm.w * DMm.edge + (1 - DMm.w) * DMm.sit_edge
+mm_ = len(DMm)
+rk = DMm.p.rank(method="first").astype(int)
+qv = np.ones(mm_)
+srt_i = np.argsort(DMm.p.to_numpy(), kind="mergesort")
+running = 1.0
+for pos in range(mm_ - 1, -1, -1):
+    idx = srt_i[pos]
+    running = min(running, DMm.p.iloc[idx] * mm_ / (pos + 1))
+    qv[idx] = running
+DMm["q"] = qv
+R["dm.tau"] = np.sqrt(t2)
+for r in DMm.itertuples():
+    R[f"dm.{r.s}.{r.a}.edge"], R[f"dm.{r.s}.{r.a}.se"] = r.edge, r.se
+for s_, g in DMm.groupby("s"):
+    assert t2 > 0 or np.ptp(g.shr) < 1e-12  # with no between-cell variance every cell equals its situation's edge
+    R[f"dm.{s_}.shrunk"] = g.shr.iloc[0]
+R["dm.firm"] = int(((DMm.q < 0.10) & (DMm.eb >= 150)).sum())
+# filtered matrices: departures of filtered cells from the main matrix's own cell edge, pooled
+main_edge = {(r.s, r.a): r.edge for r in DMm.itertuples()}
+form_grp = np.where(d.form_lab == "Empty", "E", np.where(d.form_lab == "Under center", "U", np.where(d.form_lab.isin(["Shotgun", "Pistol"]), "S", "-")))
+score_grp = np.where(d.score_differential <= -9, "T", np.where(d.score_differential >= 9, "L", "W"))
+devs, ses = [], []
+for fo in ["All", "U", "S", "E"]:
+    for sc in ["All", "T", "W", "L"]:
+        if fo == "All" and sc == "All":
+            continue
+        m = ((form_grp == fo) | (fo == "All")) & ((score_grp == sc) | (sc == "All"))
+        g = dm_fit(d[m & (d.season >= 2022)])
+        devs += list(g.edge - [main_edge[(a, b_)] for a, b_ in zip(g.s, g.a)])
+        ses += list(g.se)
+R["dm.tau_f"] = np.sqrt(dsl(np.array(devs), np.array(ses)))
+
+# ------------------------------------------------------------------ 4h. the lead sample, 2022-2026 on FTN's own calls, written separately from lead_sample.py
+FT = d[d.season >= 2022].copy()
+FT["succ_f"] = (FT.epa > 0).astype(float)
+CELL2, GAME2 = FE3, ["off_game", "cell"]
+
+# provider check: the effect of a blitz on the 2022 plays both charted, FTN's call vs the translated count
+CK = FT[(FT.season == 2022) & (FT.ngs_rushers_2022 > 0)].copy()
+CK["n7"] = CK.ngs_rushers_2022.clip(upper=7).astype(int)
+CK["tr"] = CK.n7.map(CK.groupby("n7").bl_f.mean())
+Zc = sp.hstack([sp.csr_matrix((np.ones(len(CK)), (np.arange(len(CK)), pd.factorize(CK[c])[0]))) for c in CELL2] + [sp.csr_matrix(CK[["ydstogo"]].to_numpy(float))]).tocsr()
+ZZ = (Zc.T @ Zc).toarray()
+ZZp = np.linalg.pinv(ZZ, hermitian=True)
+
+
+def leftover(v):
+    """What remains of a column after the fixed effects and yards to go are taken out (every play kept)."""
+    return v - Zc @ (ZZp @ (Zc.T @ v))
+
+
+rF, rT = leftover(CK.bl_f.to_numpy()), leftover(CK.tr.to_numpy())
+gk = pd.Series(CK.game_id.to_numpy())
+for nm, col in [("sack", "sack"), ("success", "succ_f"), ("epa", "epa"), ("explosive", "expl_f")]:
+    ry = leftover(CK[col].to_numpy(float))
+    bF, bT = rF @ ry / (rF @ rF), rT @ ry / (rT @ rT)
+    # each game's contribution to the difference between the two slopes
+    part = rT * (ry - bT * rT) / (rT @ rT) - rF * (ry - bF * rF) / (rF @ rF)
+    by_game = pd.Series(part).groupby(gk).sum()
+    sg = np.sqrt((by_game ** 2).sum() * len(by_game) / (len(by_game) - 1))
+    k = f"lead.check.{nm}"
+    R[f"{k}.ftn"], R[f"{k}.ngs"], R[f"{k}.gap"], R[f"{k}.ci_low"], R[f"{k}.ci_high"] = bF, bT, bT - bF, bT - bF - 1.96 * sg, bT - bF + 1.96 * sg
+for lab, m in [("std", (CK.rushers == 4) & (CK.n_blitzers == 0)), ("blitz", CK.rushers >= 5)]:
+    for lab2, m2 in [("ngs5", CK.ngs_rushers_2022 >= 5), ("ngs4", CK.ngs_rushers_2022 <= 4)]:
+        R[f"lead.dis.{lab}.{lab2}.sack"], R[f"lead.dis.{lab}.{lab2}.n"] = CK[m & m2].sack.mean(), int((m & m2).sum())
+f25 = FT[FT.season <= 2025]
+R["lead.s25.sack_blitz"], R["lead.s25.sack_no_blitz"] = f25[f25.bl].sack.mean(), f25[~f25.bl].sack.mean()
+
+# situations and third down
+SPT = [f"bs{i}" for i in range(7)]
+for sk, fes in [("a", CELL2), ("c", GAME2)]:
+    b, se, p = fe_ols(FT, "epa", SPT + ["ydstogo"], fes)
+    for i, s_ in enumerate(SITS):
+        R[f"lead.sit.{sk}.{s_}.edge"], R[f"lead.sit.{sk}.{s_}.p"] = -b[i], p[i]
+for yv, nm in [("fd_f", "conv"), ("sack", "sack"), ("expl_f", "explosive")]:
+    b, se, p = fe_ols(FT, yv, SPT + ["ydstogo"], GAME2)
+    for i, s_ in enumerate(SITS):
+        R[f"lead.sit.c.{s_}.{nm}"], R[f"lead.sit.c.{s_}.{nm}.p"] = b[i], p[i]
+R["lead.up.third_long.sack"], R["lead.up.first_down.conv"] = R["lead.sit.c.3rd & 10+.sack"], R["lead.sit.c.1st down.conv"]  # the same effects, printed without a sign
+for s_, g in FT.groupby("sit"):
+    R[f"lead.sit.{s_}.n"], R[f"lead.sit.{s_}.conv_rate"] = len(g), g.fd_f.mean()
+
+# win probability, 4th quarter within 8 points
+L2 = LT[LT.season >= 2022].copy()
+for k, g in [("all", L2), ("trails", L2[L2.st == "trails"]), ("tied", L2[L2.st == "tied"]), ("leads", L2[L2.st == "leads"])]:
+    bw_, _, pw2 = fe_ols(g, "wpa", ["bl_f", "ydstogo"], CELL2)
+    be_, _, pe2 = fe_ols(g, "epa", ["bl_f", "ydstogo"], CELL2)
+    R[f"lead.wp.{k}.n"], R[f"lead.wp.{k}.rate"] = len(g), g.bl_f.mean()
+    R[f"lead.wp.{k}.wpa"], R[f"lead.wp.{k}.wpa.p"], R[f"lead.wp.{k}.epa"], R[f"lead.wp.{k}.epa.p"] = -100 * bw_[0], pw2[0], -be_[0], pe2[0]
+R["lead.wp.lead_vs_trail.p"] = fe_ols(L2, "wpa", ["bl_f", "bl_lead", "bl_tied", "ydstogo"], CELL2)[2][1]
+
+# propensity weighting, 2022-2025
+P2 = FT[FT.season <= 2025].copy()
+P2["lag_f"] = P2.lag_bl.fillna(P2.groupby("def_season").bl_f.transform("mean"))
+P2["loo"] = loo_rate(P2)
+X2 = np.column_stack([onehot(P2, CATS), P2.ydstogo.clip(upper=20), P2.loo, P2.lag_f])
+s2 = logit_pred(logit_fit(X2, P2.bl_f.to_numpy()), X2)
+ok2 = (s2 >= 0.02) & (s2 <= 0.98)
+P2, s2 = P2[ok2], s2[ok2]
+t2_, e2_ = P2.bl_f.to_numpy(), P2.epa.to_numpy()
+w2 = np.where(t2_ == 1, 1 / s2, 1 / (1 - s2))
+m1, m0 = np.average(e2_[t2_ == 1], weights=w2[t2_ == 1]), np.average(e2_[t2_ == 0], weights=w2[t2_ == 0])
+inf2 = np.where(t2_ == 1, w2 * (e2_ - m1) / w2[t2_ == 1].sum(), -w2 * (e2_ - m0) / w2[t2_ == 0].sum())
+bg2 = pd.Series(inf2).groupby(P2.game_id.to_numpy()).sum()
+G2, n2 = len(bg2), len(P2)
+R["lead.ps.n"], R["lead.ps.edge"], R["lead.ps.raw"] = int(ok2.size), m0 - m1, e2_[t2_ == 0].mean() - e2_[t2_ == 1].mean()
+R["lead.ps.se"] = np.sqrt((bg2 ** 2).sum() * G2 / (G2 - 1) * (n2 - 1) / (n2 - 2))
+R["lead.ps.p"] = 2 * stats.t.sf(abs(R["lead.ps.edge"] / R["lead.ps.se"]), G2 - 1)
+
+# joint look model, 2022-2025
+S2 = S[S.season >= 2022]
+cols2 = [np.ones(len(S2)), S2.bl.astype(float).to_numpy()]
+cols2 += [(S2[v] == lev).astype(float).to_numpy() for v, lev in looks]
+cols2 += [((S2[v] == lev) & S2.bl).astype(float).to_numpy() for v, lev in looks]
+cols2 += [(S2[v] == lev).astype(float).to_numpy() for v in ["ddg", "season"] for lev in sorted(S2[v].unique())[1:]]
+b, se, p = cluster_ols(S2.epa.to_numpy(), np.column_stack(cols2), S2.game_id.to_numpy(), "statsmodels")
+for i, lab in [(1, "Baseline: shotgun/pistol, spread, nickel")] + [(2 + len(looks) + n, lev) for n, (_, lev) in enumerate(looks)]:
+    R[f"lead.joint.{lab}.edge"], R[f"lead.joint.{lab}.se"], R[f"lead.joint.{lab}.p"] = -b[i], se[i], p[i]
+
+# quarterback controls, archetypes and slopes
+for sk, fes in SPECS.items():
+    b, se, p = fe_ols(FT, "epa", ["bl_f", "ydstogo"], fes)
+    R[f"lead.qb.{sk}.edge"], R[f"lead.qb.{sk}.p"] = -b[0], p[0]
+b, se, p = fe_ols(FT, "epa", ["bl_f"] + [f"bx{i}" for i in range(1, 5)] + ["ydstogo"], GAME2)
+for i, k in enumerate(ARCH):
+    R[f"lead.qb.{k}.edge"], R[f"lead.qb.{k}.se"], R[f"lead.qb.{k}.p"] = -b[i], se[i], p[i]
+C2 = FT[FT.mob_c.notna() & FT.ttt_c.notna()].copy()
+C2["bm"], C2["bt"] = C2.bl_f * C2.mob_c, C2.bl_f * C2.ttt_c
+b, se, p = fe_ols(C2, "epa", ["bl_f", "bm", "bt", "ydstogo"], GAME2)
+for i, k in [(1, "mob"), (2, "ttt")]:
+    R[f"lead.qb.{k}.edge"], R[f"lead.qb.{k}.se"], R[f"lead.qb.{k}.p"] = -b[i], se[i], p[i]
+
 # 6.5 many comparisons over the subgroup tests, from the p-values recomputed above
-MCK = ([f"def.sit.c.{s_}.p" for s_ in SITS] + [k for k in R if k.startswith("joint_model.") and k.endswith(".p")]
+MCK = ([f"lead.sit.c.{s_}.p" for s_ in SITS] + [k for k in R if k.startswith("lead.joint.") and k.endswith(".p")]
        + [f"rush_model.a.{k}.p" for k in ["sim", "five", "six", "d8"]] + [f"off.design.{k}.p" for k in DESIGNS]
-       + [f"qb.within_game.{k}.p" for k in ARCH] + ["qb.cont.edge.mob.p", "qb.cont.edge.ttt.p"])
+       + [f"lead.qb.{k}.p" for k in ARCH] + ["lead.qb.mob.p", "lead.qb.ttt.p"])
 pv = [(R[k], k) for k in MCK]
 m_ = len(pv)
 srt = sorted(pv)
@@ -985,7 +1168,10 @@ def e3(x):
 
 FMT = {"pct1": lambda x: f"{100 * x:.1f}%", "pct0": lambda x: f"{100 * x:.0f}%", "e3": e3, "f3": lambda x: f"{x:.3f}",
        "f2": lambda x: f"{x:.2f}", "int": lambda x: f"{int(round(x)):,}", "pval": lambda x: "<0.001" if x < 0.001 else f"{x:.3f}",
-       "pts1": lambda x: f"{100 * x:+.1f}", "less3": lambda x: f"{-x:.3f}"}
+       "pts1": lambda x: f"{100 * x:+.1f}" if round(100 * x, 1) else "0.0", "up1": lambda x: f"{100 * x:.1f}", "less3": lambda x: f"{-x:.3f}"}
+for k_ in ["edge", "ci_low", "ci_high"]:  # the abstract prints these edges without a sign, as "N fewer expected points"
+    R[f"abs.one.{k_}"] = R[f"def.era.one.{k_}"]
+    R[f"abs.ftn.{k_}"] = R[f"def.era.ftn.{k_}"]
 for k_ in ["rush_model.a.sim", "rush_model.a.five", "rush_model.a.sim_vs_five"]:  # the same estimates, printed as "N fewer"
     R[f"{k_}.fewer"] = R[f"{k_}.epa"]
 claims = pd.read_csv(CLAIMS_CSV, dtype={"printed": str})

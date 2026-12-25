@@ -32,7 +32,8 @@ FMT = {
     "f2": lambda x: f"{x:.2f}",
     "int": lambda x: f"{int(round(x)):,}",
     "pval": lambda p: "<0.001" if p < 0.001 else f"{p:.3f}",
-    "pts1": lambda x: f"{100 * x:+.1f}",
+    "pts1": lambda x: f"{100 * x:+.1f}" if round(100 * x, 1) else "0.0",
+    "up1": lambda x: f"{100 * x:.1f}",  # a rise in points, printed without its sign ("raised by 4.5 points")
     "less3": lambda x: f"{-x:.3f}",  # an EPA difference printed as "N fewer": the registered value keeps its sign
 }
 CLAIMS = {}
@@ -186,6 +187,16 @@ eqw["key"] = ["all", "trails", "tied", "leads"]
 eqw = eqw.set_index("key")
 eqpw = pd.read_csv(f"{EQ}/propensity_weighting.csv").iloc[0]
 
+# the lead sample, 2022-2026 on FTN's own counts (lead_sample.py)
+LD = f"{OUT}/lead"
+lchk = pd.read_csv(f"{LD}/provider_check_2022.csv").set_index("outcome")
+ldis = pd.read_csv(f"{LD}/provider_disagreements_2022.csv").set_index(["ftn_call", "ngs_5plus"])
+lsit = pd.read_csv(f"{LD}/situations.csv").set_index(["spec", "situation", "outcome"])
+lwp = pd.read_csv(f"{LD}/win_probability.csv").set_index("key")
+lps = pd.read_csv(f"{LD}/propensity_weighting.csv").iloc[0]
+ljm = pd.read_csv(f"{LD}/joint_model.csv").set_index("look")
+lqb = pd.read_csv(f"{LD}/quarterback.csv").set_index(["model", "term"])
+
 # the offense's side of the game (offense_response.py)
 OFD = f"{OUT}/offense"
 osit = pd.read_csv(f"{OFD}/run_flag_vs_pass_blitz_by_situation.csv").set_index("situation")
@@ -235,39 +246,30 @@ SRC = {
 
 H = []
 H.append("<h1>When to Send Pressure: The Game Theory of Blitzing in the NFL by Down, Distance, Personnel, Formation and Quarterback</h1>")
-H.append("<p><i>Working draft, December 19, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests and the data. "
-         "Further equilibrium tests (Section 6) and the data appendix are new in this draft; the decision tool will follow. Numbers come from the "
+H.append("<p><i>Working draft, December 23, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests, a decision matrix for the play caller and the data. "
+         "New in this draft: the headline, third-down, late-game and decision-matrix results use 2022-2026, where one provider charted every play, because the translated 2016-2021 counts failed a check (Section 1.5). Numbers come from the "
          f"{a('nfl blitz data tables', SHEET_URL)} and are checked in the {a('nfl blitz fact-check log', FACTLOG_URL)}; see the {a('nfl blitz research', NOTES_URL)} notes for full tables. "
          "Every number in this draft is listed, with how to recompute it, in the fact-check notebook described in the log.</i></p>")
 
 # ---------- Abstract ----------
 SECTION[0] = "Abstract"
 H.append("<h2>Abstract</h2>")
+_ld, _one = deras.loc["ftn"], deras.loc["one"]
+_l10 = lsit.loc[("c", "3rd & 10+", "sack")]
+assert (lsit.xs("epa", level=2).p_value > 0.05).all() and lps.p_value > 0.05
 H.append(
-    "<p>On every passing down, a defensive coordinator decides whether to blitz, sending five or more pass rushers, or to rush four or fewer and keep more defenders in coverage, "
-    "without knowing what the offense has called. Game theory predicts that if both sides play optimally, the defense will mix its calls so that blitzing and not blitzing give up the same expected points in each situation. "
-    f"We test that prediction on {V('all.n', N, 'int')} NFL dropbacks from 2016 through November 26, 2026, using play-level pass-rusher counts from NFL Next Gen Stats (2016-2021) and FTN Data (2022-2026), with Next Gen Stats' counts translated onto FTN's definition using the 2022 season both providers charted. "
-    f"On that one definition, defenses blitzed on {pct('def.era.one.rate', deras.loc['one'].blitz_rate)} of dropbacks. With controls for offense, defense, field position, score and quarter, blitzes gave up fewer expected points than non-blitzes: "
-    f"the blitz edge is {e3('def.era.one.edge', deras.loc['one'].edge)} EPA per dropback (95% CI {e3('def.era.one.ci_low', deras.loc['one'].ci_low)} to {e3('def.era.one.ci_high', deras.loc['one'].ci_high)}), "
-    "a small edge concentrated on first down and on third down with ten or more yards to go. "
-    f"Among the common offensive looks, blitzing paid most when the quarterback was under center (edge {e3('formation_all.Under center.edge', form.loc['Under center'].blitz_edge)} EPA per play) and against play action ({e3('feature.Play action.edge', fy('Play action').blitz_edge)}), and least against screens ({e3('feature.Screen.edge', fy('Screen').blitz_edge)}). "
-    f"Simulated pressures, four-man rushes that include a linebacker or defensive back, allowed {e3('rush_type.sim.epa', rt.loc['4 w/ blitzer (sim pressure)'].epa)} EPA per dropback in 2022-2025, "
-    f"against {e3('rush_type.std4.epa', rt.loc['4-man (standard)'].epa)} for standard four-man rushes and {e3('rush_type.five.epa', rt.loc['5-man blitz'].epa)} for five-man blitzes, while matching the five-man blitz's pressure rate. "
-    f"With controls for offense, defense and situation, simulated pressures gave up {V('rush_model.a.sim.fewer', rtx('a', 'sim').epa_vs_baseline, 'less3')} fewer EPA per dropback than standard four-man rushes, against {V('rush_model.a.five.fewer', rtx('a', 'five').epa_vs_baseline, 'less3')} fewer for five-man blitzes: "
-    "in these seasons, which players rushed mattered at least as much as how many, though the simulated-pressure and five-man estimates do not differ significantly. "
-    f"Blitzes push outcomes toward both extremes: in 2016-2025, pressure rose from {pct('s10.pressure_no_blitz', pres_n)} to {pct('s10.pressure_blitz', pres_b)} of dropbacks and sacks from {pct('s10.sack_no_blitz', sack_n)} to {pct('s10.sack_blitz', sack_b)}, but plays of 20+ yards also rose, from {pct('s10.explosive_no_blitz', exp_n)} to {pct('s10.explosive_blitz', exp_b)}. "
-    f"Defenses also choose whom to blitz: in the same situation, they blitzed mobile quarterbacks who extend plays {V('qb.sel.base.Mobile, extends plays', qsel.loc['Mobile, extends plays'].Estimate, 'pts1')} percentage points more often than quick-release pocket passers. "
-    f"The blitz edge survives controls for the specific quarterback-season and for the same offense in the same game (on the as-charted counts, {e3('qb.rob.c.All dropbacks.edge', qrob.loc[(SPECS[2], 'All dropbacks')].blitz_edge)} EPA per dropback). "
-    f"On the one definition, blitz rates were about {pct('def.era.ngs_translated.rate', deras.loc['ngs_translated'].blitz_rate)} from 2016 to 2021 "
-    f"and {pct('def.season.2022.rate_one', dseas.loc[2022].blitz_rate_one_definition)} in 2022 before rising to {pct('def.season.2026.rate_one', dseas.loc[2026].blitz_rate_one_definition)} in 2026, "
-    f"and the edge was smaller in 2022-2026 than in 2016-2021 ({e3('def.era.ftn.edge', deras.loc['ftn'].edge)} vs {e3('def.era.ngs_translated.edge', deras.loc['ngs_translated'].edge)}), though not significantly so. "
-    f"Counting four-man rushes that include a linebacker or defensive back as blitzes, as PFF does, leaves the edge positive ({e3('def.who.who.edge', dwho.loc['who'].edge_all)} in 2022-2025). "
-    f"Offenses respond to defenses' tendencies the way the payoffs predict: against defenses that had blitzed 10 percentage points more often in earlier games, they called more screens "
-    f"({V('off.ant.screen.effect', oant.loc['screen'].effect_per_10_points, 'pts1')} percentage points), the one design that does better against a blitz than against no blitz, "
-    f"and less play action ({V('off.ant.pa.effect', oant.loc['pa'].effect_per_10_points, 'pts1')} points), the common design that blitzes hurt most. "
-    "On run plays, which public charting does not cover, a tracking-based flag cannot yet separate the blitz call from the play's result, so its estimates are reported as upper bounds. "
-    "Judged by expected points alone, defenses blitz slightly less often than an equilibrium would predict, though the gap is small; "
-    "because blitzes also widen the spread of outcomes, part of it may reflect defenses weighing more than expected points.</p>")
+    "<p>On every passing down, a defensive coordinator decides whether to blitz (send five or more pass rushers) without knowing the offense's call. "
+    "If both sides play optimally, blitzing and not blitzing should give up the same expected points. "
+    f"We test this on {V('def.era.ftn.n', _ld.dropbacks, 'int')} NFL dropbacks from 2022 through November 26, 2026, all charted by one provider (FTN), with 2016-2021 as support. "
+    f"Defenses blitzed on {pct('def.era.ftn.rate', _ld.blitz_rate)} of dropbacks. "
+    f"With controls for offense, defense, field position, score and quarter, blitzes gave up {V('abs.ftn.edge', _ld.edge, 'f3')} fewer expected points per dropback "
+    f"(95% CI {V('abs.ftn.ci_low', _ld.ci_low, 'f3')} to {V('abs.ftn.ci_high', _ld.ci_high, 'f3')}). "
+    f"The evidence is modest: propensity weighting gives {e3('lead.ps.edge', lps.edge)} (p = {V('lead.ps.p', lps.p_value, 'pval')}), and no down-and-distance situation is significant on its own. "
+    f"On third and 10 or more, blitzes raised the sack rate by {V('lead.up.third_long.sack', _l10.blitz_effect, 'up1')} points without lowering conversions. "
+    f"Simulated pressures, four-man rushes that include a linebacker or defensive back, gave up {V('rush_model.a.sim.fewer', rtx('a', 'sim').epa_vs_baseline, 'less3')} fewer expected points than standard four-man rushes, though that result does not survive a correction for many tests. "
+    "Blitz calls streak within games and are moderately predictable, but predictable blitzes paid no less. "
+    f"Adding 2016-2021 raises the edge to {V('abs.one.edge', _one.edge, 'f3')}, but the older rusher counts fail a check on the one season both providers charted, so that figure may be too high. "
+    "By expected points, defenses blitz slightly less than equilibrium predicts; because blitzes widen the spread of outcomes, part of that gap may reflect defenses weighing risk.</p>")
 
 # ---------- 1. Definitions ----------
 SECTION[0] = "1. Definitions"
@@ -282,7 +284,7 @@ H.append(f"<p>Rusher counts come from two charting providers. NFL Next Gen Stats
          f"Most of the gap is plays Next Gen Stats counts as five rushers and FTN as four: {V('bridge.ngs_only.n', ngs_only_n, 'int')} plays, {pct('bridge.ngs_only.blitzer_share', ngs_only_blitzer, 0)} of which FTN charted with a linebacker or defensive back rushing (a simulated pressure). "
          f"Those plays held offenses to {e3('bridge.ngs_only.epa', ngs_only_epa)} EPA per dropback, so the choice of definition moves the measured value of blitzing. "
          f"On those same plays, Next Gen Stats' count shows a blitz edge of {e3('bridge.ngs.edge', br_all.loc['NGS definition'].blitz_edge)} and FTN's {e3('bridge.ftn.edge', br_all.loc['FTN definition'].blitz_edge)}. "
-         "The main analysis uses Next Gen Stats for 2016-2021 and FTN for 2022-2026; Section 1.5 translates the earlier seasons onto FTN's definition so all eleven can be compared on one footing.</p>")
+         "The headline results use FTN's 2022-2026 charting alone. Section 1.5 translates the 2016-2021 counts onto FTN's definition so the older seasons can serve as support, and tests whether that translation holds.</p>")
 H.append("<h3>1.2 Rush types</h3>")
 c23 = d[d.season.between(2023, 2025) & d.coverage.notna()]
 cov5 = c23[c23.rushers == 5].coverage.value_counts(normalize=True)
@@ -318,13 +320,30 @@ H.append(f"<p>A result pooled across 2016-2026 mixes two definitions unless one 
          "2022-2026 plays use FTN's call directly. Blitz effects are then estimated with this probability in place of the yes/no call, which gives an unbiased slope in a linear model if the probability is right on average (regression calibration). "
          f"The translation is stable within 2022: it reproduces FTN's blitz rate on 1st and 2nd down ({pct('def.stab.early.translated', dstab.loc['1st-2nd down'].translated_rate)} vs {pct('def.stab.early.ftn', dstab.loc['1st-2nd down'].ftn_blitz_rate)}), "
          f"on 3rd and 4th down ({pct('def.stab.late.translated', dstab.loc['3rd-4th down'].translated_rate)} vs {pct('def.stab.late.ftn', dstab.loc['3rd-4th down'].ftn_blitz_rate)}), and in each half of the season. "
-         "It rests on two assumptions: the providers disagreed in 2016-2021 the way they did in 2022, and the Next Gen Stats count is related to outcomes only through the blitz call it implies.</p>")
+         "It rests on two assumptions: the providers disagreed in 2016-2021 the way they did in 2022, and the Next Gen Stats count is related to outcomes only through the blitz call it implies. The first cannot be tested. The second can, and it fails.</p>")
 rows = []
 for r in dmap.itertuples():
     k = f"def.map.{r.ngs_rushers}"
     rows.append([r.ngs_rushers, V(f"{k}.plays", r.plays, "int"), pct(f"{k}.p", r.p_ftn_blitz), pct(f"{k}.p_early", r.p_early_downs), pct(f"{k}.p_late", r.p_late_downs),
                  pct(f"{k}.p_w1_9", r.p_weeks_1_9), pct(f"{k}.p_w10", r.p_weeks_10_plus)])
 H.append(table(["Next Gen Stats rushers", "2022 plays", "Share FTN called a blitz (5+)", "1st-2nd down", "3rd-4th down", "Weeks 1-9", "Weeks 10+"], rows))
+
+H.append("<p><b>Testing the translation.</b> If the second assumption held, the translated count and FTN's own call would show the same effect of a blitz on the same 2022 plays. "
+         "The table fits the main model (Section 3.7) twice on those plays, once with each measure. The gap's interval is clustered by game and accounts for both estimates using the same plays.</p>")
+rows = []
+for y, lab, f_ in [("sack", "Sack rate, points", "pts1"), ("success", "Success rate, points", "pts1"), ("explosive", "Plays of 20+ yards, points", "pts1"), ("epa", "EPA per dropback", "e3")]:
+    x = lchk.loc[y]
+    rows.append([lab, V(f"lead.check.{y}.ftn", x.effect_ftn, f_), V(f"lead.check.{y}.ngs", x.effect_ngs_translated, f_), V(f"lead.check.{y}.gap", x.gap, f_),
+                 f"{V(f'lead.check.{y}.ci_low', x.ci_low, f_)} to {V(f'lead.check.{y}.ci_high', x.ci_high, f_)}"])
+H.append(table(["Effect of a blitz on the offense, 2022", "FTN's call", "Translated Next Gen Stats count", "Gap", "95% CI of the gap"], rows))
+_s0, _s1x = ldis.loc[("FTN: standard four", False)], ldis.loc[("FTN: standard four", True)]
+_b0, _b1x = ldis.loc[("FTN: blitz", False)], ldis.loc[("FTN: blitz", True)]
+assert all(lchk.loc[y].ci_low * lchk.loc[y].ci_high > 0 for y in ["sack", "success", "explosive"]) and lchk.loc["epa"].ci_low < 0 < lchk.loc["epa"].ci_high
+H.append(f"<p>The translated count makes a blitz look much better at producing sacks and failed plays than FTN's call does. The gaps for sacks, success rate and big plays exclude zero; the gap in EPA has the same sign but could be noise. "
+         f"The disagreements follow the result of the play. When FTN charted a standard four-man rush, the sack rate was {pct('lead.dis.std.ngs4.sack', _s0.sack)} if Next Gen Stats counted four or fewer rushers and {pct('lead.dis.std.ngs5.sack', _s1x.sack)} if it counted five or more ({V('lead.dis.std.ngs5.n', _s1x.plays, 'int')} plays). "
+         f"When FTN charted a blitz, it was {pct('lead.dis.blitz.ngs5.sack', _b1x.sack)} if Next Gen Stats agreed and {pct('lead.dis.blitz.ngs4.sack', _b0.sack)} if it did not ({V('lead.dis.blitz.ngs4.n', _b0.plays, 'int')} plays). "
+         "One possible reason is that a tracking-based count picks up defenders who join the rush late, once the quarterback holds the ball; these data cannot show which provider is right. "
+         "Either way, a count that partly records the result overstates what the call achieved. The headline, third-down, late-game and decision-matrix results therefore use FTN's 2022-2026 calls alone, and results that include 2016-2021 are reported as support and may be too favorable to the blitz.</p>")
 
 H.append("<h3>1.6 Blitzes on run plays</h3>")
 H.append("<p>The defense calls a blitz before the snap without knowing whether the offense will run or pass, so a blitz on a run play is the same call as on a pass play: "
@@ -395,6 +414,7 @@ H.append(table(["Offensive look", "Mechanism", "Prediction"], rows))
 SECTION[0] = "3. Results by offensive look"
 H.append("<h2>3. What blitzing does against each offensive look</h2>")
 H.append("<p>2016-2025 regular season and playoffs unless noted (personnel and formation data end with the 2025 season). Edge = EPA when not blitzing minus EPA when blitzing; a positive edge means blitzing gave up fewer expected points.</p>")
+H.append("<p>Sections 3.1-3.3, 3.5 and 3.6 pool each provider's own counts across both eras to keep the smaller looks readable. Because the 2016-2021 counts partly record the play's result (Section 1.5), pooled edges may be too high; where 2022-2025 figures are shown beside them, those are the safer guide. Sections 3.4 and 3.8 use FTN only.</p>")
 H.append("<h3>3.1 By formation</h3>")
 rows = []
 for k in ["Shotgun/pistol", "Under center", "Empty backfield"]:
@@ -464,12 +484,18 @@ H.append("<p>Personnel, formation and defensive package overlap: heavier personn
 rows = []
 for k in ["Baseline: shotgun/pistol, spread, nickel", "Under center", "Empty backfield", "Balanced (2 WR)", "Heavy (0-1 WR)", "Base (4 or fewer DB)", "Dime+ (6+ DB)"]:
     x = jm.loc[k]
-    rows.append([k, e3(f"joint_model.{k}.edge", x.extra_blitz_edge), f3(f"joint_model.{k}.se", x.se), V(f"joint_model.{k}.p", x.p_value, "pval")])
-H.append(table(["Look", "Blitz edge (baseline) or change in edge", "SE", "p"], rows))
-H.append(f"<p>Once the looks are modeled together, the baseline edge ({e3('joint_model.Baseline: shotgun/pistol, spread, nickel.edge', jm.loc['Baseline: shotgun/pistol, spread, nickel'].extra_blitz_edge)}) is the only clearly significant term. "
+    z = ljm.loc[k]
+    rows.append([k, e3(f"joint_model.{k}.edge", x.extra_blitz_edge), f3(f"joint_model.{k}.se", x.se), V(f"joint_model.{k}.p", x.p_value, "pval"),
+                 f"{e3(f'lead.joint.{k}.edge', z.extra_blitz_edge)} ({f3(f'lead.joint.{k}.se', z.se)})", V(f"lead.joint.{k}.p", z.p_value, "pval")])
+H.append(table(["Look", "Blitz edge (baseline) or change in edge, 2016-2025", "SE", "p", "2022-2025 only (SE)", "p, 2022-2025"], rows))
+H.append(f"<p>Once the looks are modeled together on the pooled data, the baseline edge ({e3('joint_model.Baseline: shotgun/pistol, spread, nickel.edge', jm.loc['Baseline: shotgun/pistol, spread, nickel'].extra_blitz_edge)}) is the only clearly significant term. "
          f"Under center changes it by {e3('joint_model.Under center.edge', jm.loc['Under center'].extra_blitz_edge)} and heavy personnel by {e3('joint_model.Heavy (0-1 WR).edge', jm.loc['Heavy (0-1 WR)'].extra_blitz_edge)} (p = {V('joint_model.Heavy (0-1 WR).p', jm.loc['Heavy (0-1 WR)'].p_value, 'pval')}), both in the predicted direction but short of 5% significance. "
          "Defensive package adds little once offense and formation are known. "
-         "The baseline look, spread personnel in shotgun, is the one for which Section 2.4 saw forces pulling both ways; the data come down on the side of blitzing.</p>")
+         "The baseline look, spread personnel in shotgun, is the one for which Section 2.4 saw forces pulling both ways; the pooled data come down on the side of blitzing.</p>")
+_je, _jh, _jb = ljm.loc["Empty backfield"], ljm.loc["Heavy (0-1 WR)"], ljm.loc["Baseline: shotgun/pistol, spread, nickel"]
+assert _je.p_value < 0.05 and _jh.p_value > 0.05 and _jb.p_value > 0.05
+H.append(f"<p>On 2022-2025 alone the baseline edge is similar in size ({e3('lead.joint.Baseline: shotgun/pistol, spread, nickel.edge', _jb.extra_blitz_edge)}) but no longer significant (p = {V('lead.joint.Baseline: shotgun/pistol, spread, nickel.p', _jb.p_value, 'pval')}). "
+         f"Blitzing an empty backfield did worse ({e3('lead.joint.Empty backfield.edge', _je.extra_blitz_edge)}, p = {V('lead.joint.Empty backfield.p', _je.p_value, 'pval')}), as Section 2.4 predicts, and heavy personnel points the same way as in the pooled data ({e3('lead.joint.Heavy (0-1 WR).edge', _jh.extra_blitz_edge)}, p = {V('lead.joint.Heavy (0-1 WR).p', _jh.p_value, 'pval')}).</p>")
 
 H.append("<h3>3.6 The trade-off in one table</h3>")
 rows = [["Pressure rate", pct('s10.pressure_blitz', pres_b), pct('s10.pressure_no_blitz', pres_n)], ["Sack rate", pct('s10.sack_blitz', sack_b), pct('s10.sack_no_blitz', sack_n)],
@@ -477,24 +503,29 @@ rows = [["Pressure rate", pct('s10.pressure_blitz', pres_b), pct('s10.pressure_n
         ["First down or TD on the play", pct('s10.first_down_blitz', conv_b), pct('s10.first_down_no_blitz', conv_n)], ["Interception rate", pct('s10.int_blitz', int_b), pct('s10.int_no_blitz', int_n)],
         ["Time to throw (s, excludes sacks)", V('s10.ttt_blitz', ttt_b, 'f2'), V('s10.ttt_no_blitz', ttt_n, 'f2')]]
 H.append(table(["2016-2025 dropbacks", "Blitz", "No blitz"], rows))
-H.append("<p>Blitzes trade a higher chance of a drive-ending sack for a higher chance of a drive-extending completion. The interception rate barely moves.</p>")
+H.append("<p>Blitzes trade a higher chance of a drive-ending sack for a higher chance of a drive-extending completion. The interception rate barely moves. "
+         f"The 2016-2021 counts overstate the sack gap (Section 1.5): on FTN's 2022-2025 calls alone, the sack rate rises from {pct('lead.s25.sack_no_blitz', r25[r25.blitz == 0].sack.mean())} to {pct('lead.s25.sack_blitz', r25[r25.blitz == 1].sack.mean())}.</p>")
 
-H.append("<h3>3.7 One definition across eleven seasons</h3>")
-H.append("<p>The headline results re-estimated with every season on FTN's definition (Section 1.5). All models include offense-season, defense-season and situation fixed effects "
+H.append("<h3>3.7 The headline estimate, and the eleven-season comparison</h3>")
+H.append("<p>The headline uses 2022-2026, where FTN charted every play. The other rows add or isolate 2016-2021 as support. All models include offense-season, defense-season and situation fixed effects "
          "(down-and-distance group by field position, score margin and quarter) and yards to go, with standard errors clustered by game.</p>")
 ERA_LAB = {"ngs_charted": "2016-2021, Next Gen Stats count", "ngs_translated": "2016-2021, translated to FTN's count", "ftn": "2022-2026, FTN's count",
            "one": "2016-2026, one definition (FTN's)", "mixed": "2016-2026, as charted (mixed)"}
 rows = []
-for k in ERA_KEYS:
+for k in ["ftn", "ngs_charted", "ngs_translated", "one", "mixed"]:
     x = deras.loc[k]
     rows.append([ERA_LAB[k], V(f"def.era.{k}.n", x.dropbacks, "int"), pct(f"def.era.{k}.rate", x.blitz_rate), e3(f"def.era.{k}.edge", x.edge),
                  f"{e3(f'def.era.{k}.ci_low', x.ci_low)} to {e3(f'def.era.{k}.ci_high', x.ci_high)}", V(f"def.era.{k}.p", x.p_value, "pval")])
 H.append(table(["Sample and definition", "Dropbacks", "Blitz rate", "Blitz edge", "95% CI", "p"], rows))
-H.append(f"<p>On one definition the eleven-season edge is {e3('def.era.one.edge', deras.loc['one'].edge)}, close to the mixed-definition {e3('def.era.mixed.edge', deras.loc['mixed'].edge)}, so the main finding does not depend on how the two providers count. "
-         f"As charted, without the translation, defenses blitzed on {pct('all.blitz_rate', BR)} of dropbacks, and the simple difference in means, with no controls, is {f3('all.edge', E)} fewer expected points per dropback for blitzes "
-         f"(95% CI {f3('all.edge.ci_low', ELO)} to {f3('all.edge.ci_high', EHI)}). The abstract leads with the one-definition figures because the as-charted rate mixes Next Gen Stats' higher count for 2016-2021 with FTN's for 2022-2026. "
-         f"The edge was larger in 2016-2021 than in 2022-2026, but in a model that estimates both at once the change ({e3('def.change.edge', dchg.change_in_edge_2022_2026)}, standard error {f3('def.change.se', dchg.se_change)}) "
-         f"is not statistically significant (p = {V('def.change.p', dchg.p_change, 'pval')}).</p>")
+_l = deras.loc["ftn"]
+assert 0 < _l.ci_low and _l.p_value < 0.05
+H.append(f"<p>On FTN's 2022-2026 calls, blitzes gave up {f3('abs.ftn.edge', _l.edge)} fewer expected points per dropback (p = {V('def.era.ftn.p', _l.p_value, 'pval')}). The interval only just excludes zero, so this is modest evidence for a small edge. "
+         f"The estimate is stable to stronger controls: {e3('lead.qb.b.edge', lqb.loc[('overall_b', 'edge')].edge)} with quarterback-season effects and {e3('lead.qb.c.edge', lqb.loc[('overall_c', 'edge')].edge)} (p = {V('lead.qb.c.p', lqb.loc[('overall_c', 'edge')].p_value, 'pval')}) against the same offense in the same game.</p>")
+H.append(f"<p>Adding 2016-2021 on one definition raises the edge to {e3('def.era.one.edge', deras.loc['one'].edge)}, and mixing the two providers' own counts gives {e3('def.era.mixed.edge', deras.loc['mixed'].edge)}. "
+         f"As charted, defenses blitzed on {pct('all.blitz_rate', BR)} of all {V('all.n', N, 'int')} dropbacks, and the simple difference in means, with no controls, is {f3('all.edge', E)} fewer expected points for blitzes "
+         f"(95% CI {f3('all.edge.ci_low', ELO)} to {f3('all.edge.ci_high', EHI)}). All of these agree in sign with the headline, but their intervals leave out the error found in Section 1.5, so they look more certain than they are. "
+         f"The edge was larger in 2016-2021 than in 2022-2026; in a model that estimates both at once the change ({e3('def.change.edge', dchg.change_in_edge_2022_2026)}, standard error {f3('def.change.se', dchg.se_change)}) "
+         f"is not statistically significant (p = {V('def.change.p', dchg.p_change, 'pval')}), and part of it may come from the change of provider.</p>")
 rows = []
 for yr, x in dseas.iterrows():
     k = f"def.season.{yr}"
@@ -505,18 +536,22 @@ H.append(f"<p>On one definition, blitz rates held at about 20-22% from 2016 thro
          f"{pct('def.season.2024.rate_one', dseas.loc[2024].blitz_rate_one_definition)} in 2024, {pct('def.season.2025.rate_one', dseas.loc[2025].blitz_rate_one_definition)} in 2025 and "
          f"{pct('def.season.2026.rate_one', dseas.loc[2026].blitz_rate_one_definition)} in 2026 so far. The drop between 2021 and 2022 in the charted series is a change of provider, not of strategy. "
          f"Single-season edges are too noisy to show a trend, and they are not lower in the seasons with more blitzing (correlation {V('def.season.corr', season_corr, 'f2')} across the eleven seasons), "
-         "so these data neither show nor rule out defenses closing the gap as they blitz more.</p>")
+         "so these data neither show nor rule out defenses closing the gap as they blitz more. The 2016-2021 edges carry the caution of Section 1.5.</p>")
 rows = []
 for sit_ in ["1st down", "2nd & 1-6", "2nd & 7+", "3rd & 1-4", "3rd & 5-9", "3rd & 10+", "4th down"]:
     cells = [sit_]
     for sp in ["a", "c"]:
-        x = dsit.loc[(sp, sit_)]
-        cells.append(f"{e3(f'def.sit.{sp}.{sit_}.edge', x.edge)} ({V(f'def.sit.{sp}.{sit_}.p', x.p_value, 'pval')})")
+        x = lsit.loc[(sp, sit_, "epa")]
+        cells.append(f"{e3(f'lead.sit.{sp}.{sit_}.edge', -x.blitz_effect)} ({V(f'lead.sit.{sp}.{sit_}.p', x.p_value, 'pval')})")
+    x = dsit.loc[("c", sit_)]
+    cells.append(f"{e3(f'def.sit.c.{sit_}.edge', x.edge)} ({V(f'def.sit.c.{sit_}.p', x.p_value, 'pval')})")
     rows.append(cells)
-H.append(table(["Situation, one definition, 2016-2026", "Offense- and defense-season (p)", "Same offense, same game (p)"], rows))
-H.append(f"<p>First down ({e3('def.sit.c.1st down.edge', dsit.loc[('c', '1st down')].edge)} in the same-game version) and third and 10 or more "
-         f"({e3('def.sit.c.3rd & 10+.edge', dsit.loc[('c', '3rd & 10+')].edge)}) remain significant on one definition; third and 5-9 does not "
-         f"(p = {V('def.sit.c.3rd & 5-9.p', dsit.loc[('c', '3rd & 5-9')].p_value, 'pval')}).</p>")
+H.append(table(["Situation", "2022-2026: offense- and defense-season (p)", "2022-2026: same offense, same game (p)", "Support, 2016-2026 translated: same offense, same game (p)"], rows))
+_f1, _f10 = lsit.loc[("c", "1st down", "epa")], lsit.loc[("c", "3rd & 10+", "epa")]
+H.append(f"<p>On 2022-2026 no single situation is significant. First down ({e3('lead.sit.c.1st down.edge', -_f1.blitz_effect)}, p = {V('lead.sit.c.1st down.p', _f1.p_value, 'pval')}) and third and 10 or more "
+         f"({e3('lead.sit.c.3rd & 10+.edge', -_f10.blitz_effect)}, p = {V('lead.sit.c.3rd & 10+.p', _f10.p_value, 'pval')}) are positive, and both are significant when 2016-2021 is added "
+         f"({e3('def.sit.c.1st down.edge', dsit.loc[('c', '1st down')].edge)} and {e3('def.sit.c.3rd & 10+.edge', dsit.loc[('c', '3rd & 10+')].edge)}), but that extra support comes from the seasons whose counts partly record the result. "
+         "The situations where blitzing pays most are therefore a lead to follow, not an established finding.</p>")
 H.append("<h3>3.8 Counting who rushes instead of how many</h3>")
 H.append(f"<p>Some charting services and coaches call a four-man rush that includes a linebacker or defensive back a blitz. FTN charts who rushes for 2022-2025, so the main estimate can be repeated "
          f"under that definition on the same {V('def.who.count.n', dwho.loc['count'].dropbacks, 'int')} dropbacks (four-man rushes without a charted blitzer count are left out). Same controls as 3.7.</p>")
@@ -532,7 +567,7 @@ for k in ["count", "who"]:
 H.append(table(["Definition, 2022-2025", "Blitz rate", "Blitz edge (p)", "1st down (95% CI)", "3rd & 5-9 (95% CI)", "3rd & 10+ (95% CI)"], rows))
 H.append(f"<p>Under the who-rushes definition the blitz rate rises from {pct('def.who.count.rate', dwho.loc['count'].blitz_rate)} to {pct('def.who.who.rate', dwho.loc['who'].blitz_rate)} "
          f"and the edge from {e3('def.who.count.edge', dwho.loc['count'].edge_all)} to {e3('def.who.who.edge', dwho.loc['who'].edge_all)}, because simulated pressures did well (Section 3.4). "
-         "The conclusion that blitzing carries a small positive edge does not depend on the definition. In these four seasons alone, though, the situation estimates are imprecise under either definition: "
+         "The sign of the edge does not depend on the definition. In these four seasons alone, though, the situation estimates are imprecise under either definition: "
          f"the third-and-10-or-more edge is {e3('def.who.count.3rd & 10+.edge', dwho.loc['count']['edge_3rd & 10+'])}, with a confidence interval wide enough to include both zero and the pooled estimate, "
          "so the pooled third-and-long result rests mainly on 2016-2021.</p>")
 
@@ -542,6 +577,7 @@ H.append("<h2>4. Who the quarterback is: selection and quarterback controls</h2>
 H.append("<h3>4.1 Why the quarterback matters for the estimate</h3>")
 H.append("<p>Defensive coordinators decide whether to blitz knowing who the quarterback is. If they blitz the quarterbacks they expect to beat and avoid the ones who punish pressure, "
          "a simple comparison of blitzes and non-blitzes mixes the value of blitzing with the quality of the quarterbacks that were blitzed. "
+         "The tables pool each provider's own counts, 2016-2026, so the archetype groups are large enough to compare; the main estimates are then repeated on 2022-2026, for the reason given in Section 1.5. "
          "This section measures that selection and then removes it in three ways: by quarterback archetype, by comparing plays against the same quarterback in the same season, and by comparing plays from the same offense in the same game.</p>")
 H.append("<h3>4.2 Quarterback archetypes</h3>")
 H.append(f"<p>Each quarterback-season gets two measures. <b>Mobility</b> is the share of his plays (dropbacks plus designed quarterback runs) that end with him running: scrambles plus designed runs, from nflverse play-by-play, regular season and playoffs, kneel-downs excluded. "
@@ -615,10 +651,11 @@ for sit in SITS:
         row.append(f"{e3(k + '.edge', x.blitz_edge)} ({V(k + '.p', x.p_value, 'pval')})")
     rows.append(row)
 H.append(table(["Situation", "(a) Offense- and defense-season", "(b) + quarterback-season", "(c) Same offense, same game"], rows))
-H.append(f"<p>The edge barely moves: overall it is {e3('qb.rob.a.All dropbacks.edge', qrob.loc[(SPECS[0], 'All dropbacks')].blitz_edge)}, {e3('qb.rob.b.All dropbacks.edge', qrob.loc[(SPECS[1], 'All dropbacks')].blitz_edge)} and {e3('qb.rob.c.All dropbacks.edge', qrob.loc[(SPECS[2], 'All dropbacks')].blitz_edge)} across the three versions. "
+H.append(f"<p>On the pooled data the edge barely moves: overall it is {e3('qb.rob.a.All dropbacks.edge', qrob.loc[(SPECS[0], 'All dropbacks')].blitz_edge)}, {e3('qb.rob.b.All dropbacks.edge', qrob.loc[(SPECS[1], 'All dropbacks')].blitz_edge)} and {e3('qb.rob.c.All dropbacks.edge', qrob.loc[(SPECS[2], 'All dropbacks')].blitz_edge)} across the three versions. "
          f"First down ({e3('qb.rob.c.1st down.edge', qrob.loc[(SPECS[2], '1st down')].blitz_edge)} in the strictest version) and third and 10 or more ({e3('qb.rob.c.3rd & 10+.edge', qrob.loc[(SPECS[2], '3rd & 10+')].blitz_edge)}) stay significant in all three; "
          f"third and 5-9 stays borderline (p = {V('qb.rob.c.3rd & 5-9.p', qrob.loc[(SPECS[2], '3rd & 5-9')].p_value, 'pval')} in the strictest version). "
          f"With these finer controls, the estimates are a little larger than the simple overall edge ({f3('all.edge', E)}). "
+         f"On 2022-2026 alone the overall edge is just as stable: {e3('lead.qb.a.edge', lqb.loc[('overall_a', 'edge')].edge)}, {e3('lead.qb.b.edge', lqb.loc[('overall_b', 'edge')].edge)} and {e3('lead.qb.c.edge', lqb.loc[('overall_c', 'edge')].edge)}. "
          "So the main finding is not an artifact of which quarterbacks defenses chose to blitz.</p>")
 H.append("<h3>4.6 Does the edge differ by archetype?</h3>")
 rows = []
@@ -651,6 +688,13 @@ H.append(f"<p>Both slopes point the way theory expects, with blitzing paying mor
          f"The selection result does not depend on the groups either: in the same situation against the same defense, blitz rates rise {V('qb.cont.sel.mob', _sm.estimate, 'pts1')} points for every 5 points of mobility (p {V('qb.cont.sel.mob.p', _sm.p_value, 'pval')}) "
          f"and {V('qb.cont.sel.ttt', _st.estimate, 'pts1')} points for every 0.1 s of time to throw (p {V('qb.cont.sel.ttt.p', _st.p_value, 'pval')}). "
          "The honest reading is suggestive: blitzing appears to pay a little more against quarterbacks who run or hold the ball, and defenses already lean that way, but not by enough to separate from noise.</p>")
+_qa = lqb.loc["archetype"]
+assert (_qa.p_value > 0.05).all() and (lqb.loc["continuous"].p_value[["mob", "ttt"]] > 0.05).all()
+rows = [[k, "Baseline edge" if k == ARCH[0] else "Change vs quick-release pocket passer", e3(f"lead.qb.{k}.edge", _qa.loc[k].edge), f3(f"lead.qb.{k}.se", _qa.loc[k].se), V(f"lead.qb.{k}.p", _qa.loc[k].p_value, "pval")] for k in ARCH]
+rows += [[lab, "Slope", e3(f"lead.qb.{k}.edge", lqb.loc[("continuous", k)].edge), f3(f"lead.qb.{k}.se", lqb.loc[("continuous", k)].se), V(f"lead.qb.{k}.p", lqb.loc[("continuous", k)].p_value, "pval")]
+         for k, lab in [("mob", "Per 5 more points of mobility"), ("ttt", "Per 0.1 s more time to throw")]]
+H.append("<p>The same two models on 2022-2026 alone show even less: no archetype differs from quick-release pocket passers, and both slopes are close to zero.</p>")
+H.append(table(["2022-2026, same offense, same game", "Term", "Estimate", "SE", "p"], rows))
 H.append("<h3>4.7 Propensity weighting: comparing blitzes and non-blitzes that looked alike before the snap</h3>")
 H.append(f"<p>The fixed-effects models compare blitzes and non-blitzes within the same situation cell, offense and defense. Propensity weighting checks the same result a different way. "
          f"A logistic model gives each 2016-2025 dropback ({V('eq.ps.n', eqpw.dropbacks, 'int')} plays, blitz as charted by each provider) a probability of being a blitz from what both sides could see before the snap: "
@@ -661,7 +705,9 @@ H.append(f"<p>The fixed-effects models compare blitzes and non-blitzes within th
          f"Weighting brings the defense's blitz tendency into balance: the standardized difference between blitzes and non-blitzes falls from {V('eq.ps.smd_def.before', eqpw.smd_def_rate_before, 'f2')} to {V('eq.ps.smd_def.after', eqpw.smd_def_rate_after, 'f2')}.</p>")
 H.append(f"<p>The weighted blitz edge is {e3('eq.ps.edge', eqpw.weighted_edge)} EPA per dropback (standard error {f3('eq.ps.se', eqpw.weighted_se)}, clustered by game; p {V('eq.ps.p', eqpw.weighted_p, 'pval')}), "
          f"against an unweighted difference of {e3('eq.ps.raw', eqpw.raw_edge_kept)} on the same plays. "
-         "So the blitz edge does not come from defenses saving blitzes for situations or opponents where any call would have gone well; if anything, adjusting for the pre-snap profile makes it a little larger. "
+         "So the pooled edge does not come from defenses saving blitzes for situations or opponents where any call would have gone well; if anything, adjusting for the pre-snap profile makes it a little larger. "
+         f"On the {V('lead.ps.n', lps.dropbacks, 'int')} dropbacks of 2022-2025 alone, the weighted edge is {e3('lead.ps.edge', lps.edge)} (standard error {f3('lead.ps.se', lps.se)}, p = {V('lead.ps.p', lps.p_value, 'pval')}), against an unweighted {e3('lead.ps.raw', lps.raw_edge)}: "
+         "close to the headline in size, but not significant by itself. "
          "Like the fixed-effects models, weighting can only balance what is measured: the offense's actual play call and a defense's game plan are not in it.</p>")
 H.append("<h3>4.8 Limits</h3><ul>"
          f"<li>The mobile, quick-release group is small ({V('qb.arch.Mobile, quick release.qb_seasons', qa.loc['Mobile, quick release'].qb_seasons, 'int')} quarterback-seasons).</li>"
@@ -768,7 +814,8 @@ H.append(f"<p>The blitz edge is about the same behind man ({e3('off.cov.Man.edge
          "So coverage describes how a blitz is built more than whether it pays, and adding it as a third dimension of the game would split the samples without changing the conclusion. "
          "The data tables split each pass design by these four calls; for screens and RPO passes the cells hold under 1,000 plays each, too few to separate.</p>")
 H.append("<h3>5.6 Limits and next steps</h3><ul>"
-         "<li>Rule 1 overstates how well blitzes do against runs, so every run and all-plays estimate in 5.2 is an upper bound; the break-even figures do not depend on it.</li>"
+         "<li>Rule 1 overstates how well blitzes do against runs, so every run and all-plays estimate in 5.2 is an upper bound; the break-even figures do not depend on Rule 1.</li>"
+         "<li>The pass edges in 5.2 use Next Gen Stats' 2017-2019 counts, which partly record the play's result (Section 1.5), so they may be too high as well, and the break-even figures, which are built from them, would then be too generous to the blitz.</li>"
          "<li>Runs (2017-2019) and pass designs (2022-2026) come from different seasons. Putting runs and pass designs in one game for the same season needs full tracking (Rule 2).</li>"
          "<li>Tendencies from earlier games are only part of what each side expects; scouting and game plans are not in the data.</li>"
          "<li>EPA is the payoff throughout. It does not value clock, the spread of outcomes, or how one call sets up another.</li>"
@@ -782,28 +829,31 @@ H.append("<p>Sections 3-5 ask whether blitzing and not blitzing gave up the same
          "whether the third-down edge holds up when the payoff is moving the chains rather than expected points; whether defenses' calls are unpredictable, as a mixed strategy should be; "
          "whether the situations where blitzing paid in the past kept paying; and whether the picture changes when the payoff is win probability late in close games. "
          "It ends by asking how many of the paper's subgroup results would survive a correction for running many tests. "
-         "Unless noted, every model uses the one blitz definition of Section 1.5, situation-cell fixed effects and yards to go, with standard errors clustered by game.</p>")
+         "Sections 6.1, 6.4 and 6.5 use FTN's 2022-2026 calls; 6.2 uses each provider in its own seasons; 6.3 needs the longer sample. Every model has situation-cell fixed effects and yards to go, with standard errors clustered by game.</p>")
 
 H.append("<h3>6.1 Third down: expected points, conversions, sacks and big plays side by side</h3>")
 H.append("<p>On third down the payoff that matters most to a coaching staff is whether the offense converts. One model per outcome, fit on all dropbacks with a separate blitz term for each situation "
-         "and the same offense in the same game held fixed (the specification of Section 3.7's same-game column), gives the effect of a blitz on each outcome.</p>")
+         "and the same offense in the same game held fixed, gives the effect of a blitz on each outcome in 2022-2026.</p>")
 rows = []
 for s_ in ["3rd & 1-4", "3rd & 5-9", "3rd & 10+"]:
-    ep = eq3.loc[(s_, "epa")]
-    cells_ = [s_, V(f"eq.third.{s_}.n", ep.dropbacks, "int"), pct(f"eq.third.{s_}.conv_rate", eq3.loc[(s_, "conv")].rate_or_mean),
-              f"{e3(f'def.sit.c.{s_}.edge', ep.defense_gain)} ({V(f'def.sit.c.{s_}.p', ep.p_value, 'pval')})"]
+    ep = lsit.loc[("c", s_, "epa")]
+    cells_ = [s_, V(f"lead.sit.{s_}.n", ep.dropbacks, "int"), pct(f"lead.sit.{s_}.conv_rate", lsit.loc[("c", s_, "conv")]["mean"]),
+              f"{e3(f'lead.sit.c.{s_}.edge', -ep.blitz_effect)} ({V(f'lead.sit.c.{s_}.p', ep.p_value, 'pval')})"]
     for y in ["conv", "sack", "explosive"]:
-        x = eq3.loc[(s_, y)]
-        cells_.append(f"{V(f'eq.third.{s_}.{y}', x.blitz_effect, 'pts1')} ({V(f'eq.third.{s_}.{y}.p', x.p_value, 'pval')})")
+        x = lsit.loc[("c", s_, y)]
+        cells_.append(f"{V(f'lead.sit.c.{s_}.{y}', x.blitz_effect, 'pts1')} ({V(f'lead.sit.c.{s_}.{y}.p', x.p_value, 'pval')})")
     rows.append(cells_)
 H.append(table(["Situation", "Dropbacks", "Conversion rate", "Blitz edge, EPA (p)", "Conversion rate with a blitz, pts (p)", "Sack rate with a blitz, pts (p)", "Explosive-play rate with a blitz, pts (p)"], rows))
-_c10, _s10, _x14 = eq3.loc[("3rd & 10+", "conv")], eq3.loc[("3rd & 10+", "sack")], eq3.loc[("3rd & 1-4", "explosive")]
-H.append(f"<p>On third and 10 or more, the EPA edge does not come from fewer conversions: a blitz changes the conversion rate by only {V('eq.third.3rd & 10+.conv', _c10.blitz_effect, 'pts1')} points (p = {V('eq.third.3rd & 10+.conv.p', _c10.p_value, 'pval')}). "
-         f"It comes from sacks, which rise {V('eq.third.3rd & 10+.sack', _s10.blitz_effect, 'pts1')} points and push the offense back toward a punt from worse field position, without a matching rise in big plays. "
-         "On no third-down distance does a blitz significantly lower the conversion rate. "
-         f"On third and 1-4 the cost of a blitz shows up as big plays, {V('eq.third.3rd & 1-4.explosive', _x14.blitz_effect, 'pts1')} points more often (p {V('eq.third.3rd & 1-4.explosive.p', _x14.p_value, 'pval')}). "
-         "So the third-and-long edge is about the quality of the stop (a sack instead of a short completion short of the sticks), not about getting off the field more often; "
-         "a staff that values only the conversion would see no difference between blitzing and not.</p>")
+_c10, _s10, _e10 = (lsit.loc[("c", "3rd & 10+", y)] for y in ["conv", "sack", "epa"])
+_c1 = lsit.loc[("c", "1st down", "conv")]
+assert _s10.p_value < 0.001 and all(lsit.loc[("c", s_, "conv")].p_value > 0.05 for s_ in ["3rd & 1-4", "3rd & 5-9", "3rd & 10+"]) and _c1.p_value < 0.001
+H.append(f"<p>On third and 10 or more, a blitz raises the sack rate by {V('lead.up.third_long.sack', _s10.blitz_effect, 'up1')} points (p {V('lead.sit.c.3rd & 10+.sack.p', _s10.p_value, 'pval')}) but changes the conversion rate by only {V('lead.sit.c.3rd & 10+.conv', _c10.blitz_effect, 'pts1')} points (p = {V('lead.sit.c.3rd & 10+.conv.p', _c10.p_value, 'pval')}). "
+         f"The EPA edge there is positive but not significant ({e3('lead.sit.c.3rd & 10+.edge', -_e10.blitz_effect)}, p = {V('lead.sit.c.3rd & 10+.p', _e10.p_value, 'pval')}). "
+         "Whatever a third-and-long blitz gains is therefore in the quality of the stop (a sack instead of a completion short of the sticks), not in getting off the field more often. "
+         "On no third-down distance does a blitz significantly lower the conversion rate; a staff that values only the conversion would see no difference between blitzing and not. "
+         f"On first down the trade runs the other way: blitzes bring more sacks but also raise the chance of a first down or touchdown on the play by {V('lead.up.first_down.conv', _c1.blitz_effect, 'up1')} points (p {V('lead.sit.c.1st down.conv.p', _c1.p_value, 'pval')}).</p>")
+H.append(f"<p>Adding the translated 2016-2021 counts makes the third-and-10-or-more edge larger and significant ({e3('def.sit.c.3rd & 10+.edge', dsit.loc[('c', '3rd & 10+')].edge)}, p = {V('def.sit.c.3rd & 10+.p', dsit.loc[('c', '3rd & 10+')].p_value, 'pval')}) and the sack effect larger too ({V('eq.third.3rd & 10+.sack', eq3.loc[('3rd & 10+', 'sack')].blitz_effect, 'pts1')} points). "
+         "Sacks are the outcome on which those counts overstate a blitz most (Section 1.5), so earlier drafts' claim of a significant third-and-long edge is withdrawn.</p>")
 
 H.append("<h3>6.2 Are blitz calls unpredictable?</h3>")
 _sn, _sf = eqs.loc["ngs"], eqs.loc["ftn"]
@@ -843,34 +893,36 @@ H.append(f"<p>A positive edge chosen after looking at many situations will tend 
          f"{V('eq.oos.test_n', eqo.test_dropbacks_picked, 'int')} dropbacks), about half its 2016-2023 size ({e3('eq.oos.train_edge', eqoc[eqoc.picked].train_edge.iloc[0])}), and no longer separable from zero "
          f"or from the other cells ({e3('eq.oos.test_other', eqo.test_edge_other)}; difference p = {V('eq.oos.diff.p', eqo.test_difference_p, 'pval')}). "
          f"Across all {V('eq.oos.cells_tested', eqo.cells_with_test_edge, 'int')} cells, the 2016-2023 and 2024-2026 edges are correlated ({V('eq.oos.corr', eqo.train_test_correlation, 'f2')}; rank correlation {V('eq.oos.rank_corr', eqo.train_test_rank_correlation, 'f2')}), "
-         "so the ordering of situations carries over even though the size of the edge shrinks, as expected after selection.</p>")
+         "so the ordering of situations carries over even though the size of the edge shrinks, as expected after selection. "
+         "The cells were picked mostly on the older counts, which may have inflated the 2016-2023 edge; the 2024-2026 test uses FTN's calls only, so it does not share that problem.</p>")
 H.append(f"<p>Defenses did not wait for the test: from 2016-2023 to 2024-2026, blitz rates rose in the picked cell ({pct('eq.oos.rate_train_picked', eqo.train_rate_picked)} to {pct('eq.oos.rate_test_picked', eqo.test_rate_picked)}) "
          f"and in the others ({pct('eq.oos.rate_train_other', eqo.train_rate_other)} to {pct('eq.oos.rate_test_other', eqo.test_rate_other)}). "
-         "A shrinking edge alongside rising blitz rates is what the theory predicts as defenses move toward indifference, though with three seasons of test data the shrinkage cannot be told apart from noise.</p>")
+         "A shrinking edge alongside rising blitz rates is what the theory predicts as defenses move toward indifference, though with three seasons of test data the shrinkage cannot be told apart from noise, or from the change of provider.</p>")
 
 H.append("<h3>6.4 Win probability late in close games</h3>")
 H.append("<p>Expected points treat a 3-point swing the same in the first quarter and the last two minutes. Win probability added (WPA, from the nflverse win-probability model) weighs each play by how much it moved the game. "
-         "The sample is fourth-quarter dropbacks with the score within 8 points, with offense-season, defense-season and situation-cell fixed effects.</p>")
+         "The sample is fourth-quarter dropbacks of 2022-2026 with the score within 8 points, with offense-season, defense-season and situation-cell fixed effects.</p>")
 rows = []
 for k_, lab in [("all", "All 4th-quarter dropbacks within 8"), ("trails", "Defense trails"), ("tied", "Tied"), ("leads", "Defense leads")]:
-    x = eqw.loc[k_]
-    rows.append([lab, V(f"eq.wp.{k_}.n", x.dropbacks, "int"), pct(f"eq.wp.{k_}.rate", x.blitz_rate), f"{V(f'eq.wp.{k_}.wpa', 100 * x.wpa_edge, 'f2')} ({V(f'eq.wp.{k_}.wpa.p', x.wpa_p, 'pval')})",
-                 f"{e3(f'eq.wp.{k_}.epa', x.epa_edge)} ({V(f'eq.wp.{k_}.epa.p', x.epa_p, 'pval')})"])
+    x = lwp.loc[k_]
+    rows.append([lab, V(f"lead.wp.{k_}.n", x.dropbacks, "int"), pct(f"lead.wp.{k_}.rate", x.blitz_rate), f"{V(f'lead.wp.{k_}.wpa', 100 * x.wpa_edge, 'f2')} ({V(f'lead.wp.{k_}.wpa.p', x.wpa_p, 'pval')})",
+                 f"{e3(f'lead.wp.{k_}.epa', x.epa_edge)} ({V(f'lead.wp.{k_}.epa.p', x.epa_p, 'pval')})"])
 H.append(table(["4th quarter, score within 8", "Dropbacks", "Blitz rate", "Blitz edge, win probability points per dropback (p)", "Blitz edge, EPA (p)"], rows))
-_wt, _wa = eqw.loc["trails"], eqw.loc["all"]
-H.append(f"<p>Late in close games the blitz edge in win probability is small ({V('eq.wp.all.wpa', 100 * _wa.wpa_edge, 'f2')} points of win probability per dropback) and not significant overall. "
-         f"Defenses that trailed blitzed most ({pct('eq.wp.trails.rate', _wt.blitz_rate)}) and gained the most from it ({V('eq.wp.trails.wpa', 100 * _wt.wpa_edge, 'f2')} points, p = {V('eq.wp.trails.wpa.p', _wt.wpa_p, 'pval')}), "
+_wt, _wa = lwp.loc["trails"], lwp.loc["all"]
+assert (lwp.wpa_p > 0.05).all() and (lwp.epa_p > 0.05).all() and lwp.blitz_rate.idxmax() == "trails" and lwp.wpa_edge.idxmax() == "trails"
+H.append(f"<p>Late in close games the blitz edge in win probability is small ({V('lead.wp.all.wpa', 100 * _wa.wpa_edge, 'f2')} points of win probability per dropback) and not significant, overall or in any row. "
+         f"Defenses that trailed blitzed most ({pct('lead.wp.trails.rate', _wt.blitz_rate)}) and had the largest estimated gain ({V('lead.wp.trails.wpa', 100 * _wt.wpa_edge, 'f2')} points, p = {V('lead.wp.trails.wpa.p', _wt.wpa_p, 'pval')}), "
          "the direction theory predicts for the side that needs variance, but the gap between trailing and leading defenses is not significant "
-         f"(p = {V('eq.wp.lead_vs_trail.p', _wa.lead_vs_trail_p, 'pval')}), and with one test among several the trailing result should be read as suggestive. "
-         "Win probability does not reverse the expected-points picture: late in close games, blitzing paid about as well as not blitzing, a little better when behind.</p>")
+         f"(p = {V('lead.wp.lead_vs_trail.p', _wa.lead_vs_trail_p, 'pval')}). "
+         "Win probability does not reverse the expected-points picture: late in close games, blitzing paid about as well as not blitzing.</p>")
 
 # many comparisons: Benjamini-Hochberg and Holm over the paper's subgroup tests of the blitz edge
-MC_FAMILY = ([f"def.sit.c.{s_}.p" for s_ in SITS[1:]] + [f"joint_model.{k}.p" for k in jm.index] + [f"rush_model.a.{k}.p" for k in ["sim", "five", "six", "d8"]]
-             + [f"off.design.{k}.p" for k in DESIGNS] + [f"qb.within_game.{k}.p" for k in ARCH] + ["qb.cont.edge.mob.p", "qb.cont.edge.ttt.p"])
-MC_LAB = {**{f"def.sit.c.{s_}.p": f"{s_} (3.7)" for s_ in SITS[1:]}, **{f"joint_model.{k}.p": f"{k} (3.5)" for k in jm.index},
+MC_FAMILY = ([f"lead.sit.c.{s_}.p" for s_ in SITS[1:]] + [f"lead.joint.{k}.p" for k in jm.index] + [f"rush_model.a.{k}.p" for k in ["sim", "five", "six", "d8"]]
+             + [f"off.design.{k}.p" for k in DESIGNS] + [f"lead.qb.{k}.p" for k in ARCH] + ["lead.qb.mob.p", "lead.qb.ttt.p"])
+MC_LAB = {**{f"lead.sit.c.{s_}.p": f"{s_} (3.7)" for s_ in SITS[1:]}, **{f"lead.joint.{k}.p": f"{k} (3.5)" for k in jm.index},
           **{f"rush_model.a.{k}.p": f"{lab} vs standard 4-man (3.4)" for k, lab in [("sim", "Simulated pressure"), ("five", "5-man blitz"), ("six", "6+ man blitz"), ("d8", "3 or fewer (drop 8)")]},
-          **{f"off.design.{k}.p": f"{k} (5.3)" for k in DESIGNS}, **{f"qb.within_game.{k}.p": f"{k} (4.6)" for k in ARCH},
-          "qb.cont.edge.mob.p": "Mobility slope (4.6)", "qb.cont.edge.ttt.p": "Time-to-throw slope (4.6)"}
+          **{f"off.design.{k}.p": f"{k} (5.3)" for k in DESIGNS}, **{f"lead.qb.{k}.p": f"{k} (4.6)" for k in ARCH},
+          "lead.qb.mob.p": "Mobility slope (4.6)", "lead.qb.ttt.p": "Time-to-throw slope (4.6)"}
 assert all(k in CLAIMS for k in MC_FAMILY), [k for k in MC_FAMILY if k not in CLAIMS]
 _pv = np.array([CLAIMS[k]["value"] for k in MC_FAMILY])
 _m = len(_pv)
@@ -882,7 +934,7 @@ _ho[_o] = np.maximum.accumulate(_pv[_o] * (_m - np.arange(_m))).clip(max=1)
 SECTION[0] = "6. Further equilibrium tests"
 H.append("<h3>6.5 Many comparisons</h3>")
 H.append(f"<p>The paper reports the blitz edge for many subgroups: {V('eq.mc.m', _m, 'int')} tests across down and distance (Section 3.7, same-game version), the joint look model (3.5), rush types (3.4), "
-         "quarterback groups and slopes (4.6) and pass designs (5.3). With that many tests, about one in twenty would reach p &lt; 0.05 by chance even if no subgroup differed. "
+         "quarterback groups and slopes (4.6) and pass designs (5.3), all on FTN's calls. With that many tests, about one in twenty would reach p &lt; 0.05 by chance even if no subgroup differed. "
          f"{V('eq.mc.raw05', (_pv < 0.05).sum(), 'int')} of the {_m} do. Two standard corrections are reported: the Benjamini-Hochberg false discovery rate (q), "
          "which controls the expected share of false findings among those called significant, and the stricter Holm correction, which controls the chance of any false finding. "
          f"Tests passing each correction: {V('eq.mc.bh10', (_bh < 0.10).sum(), 'int')} at a 10% false discovery rate, {V('eq.mc.bh05', (_bh < 0.05).sum(), 'int')} at 5%, and {V('eq.mc.holm05', (_ho < 0.05).sum(), 'int')} under Holm at 5%. "
@@ -894,21 +946,54 @@ for i in _o:
     k = MC_FAMILY[i]
     rows.append([MC_LAB[k], CLAIMS[k]["printed"], V(f"eq.mc.q.{k}", _bh[i], "f3"), V(f"eq.mc.holm.{k}", _ho[i], "f3")])
 H.append(table(["Test (section)", "p", "Benjamini-Hochberg q", "Holm-adjusted p"], rows))
-_qb = {k: _bh[MC_FAMILY.index(k)] for k in MC_FAMILY}
-assert _qb["joint_model.Baseline: shotgun/pistol, spread, nickel.p"] < 0.10 and (_bh < 0.05).sum() == 0 and (_ho < 0.05).sum() == 0
-assert all(0.10 <= _qb[k] < 0.15 for k in ["off.design.RPO pass.p", "rush_model.a.sim.p", "def.sit.c.1st down.p", "def.sit.c.3rd & 10+.p"])
-H.append(f"<p>The overall blitz edge (Section 3.7) is the paper's headline test, not a subgroup, and is not part of this family; it is significant on its own (p {V('def.era.one.p', deras.loc['one'].p_value, 'pval')}). "
-         "The subgroup findings are weaker than their raw p-values suggest. Only the baseline-look edge in the joint model passes a 10% false discovery rate, and nothing passes at 5% or under Holm. "
-         "The RPO, simulated-pressure, first-down and third-and-long results, each significant on its own, have false-discovery q-values between 0.10 and 0.15. "
-         "They are best read as where the evidence points rather than as separately established effects. "
-         "The third-down sack and big-play effects in 6.1, which follow mechanically from sending more rushers, are not included; the largest of them (sacks on third and 5 or more, big plays on third and 1-4) would pass any of these corrections.</p>")
+assert (_bh < 0.10).sum() == 0 and (_ho < 0.05).sum() == 0 and set(np.array(MC_FAMILY)[_pv < 0.05]) == {"off.design.RPO pass.p", "rush_model.a.sim.p", "off.design.Play action.p", "lead.joint.Empty backfield.p"}
+H.append(f"<p>The overall blitz edge (Section 3.7) is the paper's headline test, not a subgroup, and is not part of this family (p = {V('def.era.ftn.p', deras.loc['ftn'].p_value, 'pval')} on its own). "
+         "No subgroup result passes either correction. The strongest are blitzes against RPO passes, simulated pressure against a standard four-man rush, blitzes against play action, and the poor return from blitzing empty backfields. "
+         "They are best read as where the evidence points rather than as established effects. "
+         "The sack effects in 6.1, which follow mechanically from sending more rushers, are not included.</p>")
 
 H.append("<h3>6.6 What the further tests add</h3><ul>"
-         "<li>The third-and-long edge is an edge in the quality of the stop (sacks), not in conversions.</li>"
+         "<li>On third and long, a blitz brings more sacks but no fewer conversions, and its edge in expected points is positive but not established.</li>"
          "<li>Blitz calls are somewhat predictable and cluster within games, which departs from a textbook mixed strategy, but predictable blitzes paid no less, so offenses did not exploit it.</li>"
          "<li>The one situation picked on 2016-2023 kept a positive edge in 2024-2026 at about half the size, while defenses blitzed more everywhere: the pattern expected as play moves toward equilibrium.</li>"
-         "<li>Late in close games, blitzing paid about as well as not blitzing in win probability, a little better for trailing defenses.</li>"
-         "<li>After correcting for many tests, the overall edge stands, but no single subgroup difference is established on its own; the subgroup results show where the evidence points.</li></ul>")
+         "<li>Late in close games, blitzing paid about as well as not blitzing in win probability.</li>"
+         "<li>The overall edge is small and only just significant, and no single subgroup difference is established on its own; the subgroup results show where the evidence points.</li></ul>")
+
+SECTION[0] = "7. Decision matrix"
+DM = pd.read_csv(f"{OUT}/decision/matrix_long.csv")
+dmm = DM[(DM.formation == "All") & (DM.score == "All")].set_index(["situation", "archetype"])
+dmf = DM[~((DM.formation == "All") & (DM.score == "All"))]
+H.append("<h2>7. A decision matrix for the play caller</h2>")
+H.append("<p>The results so far answer whether blitzing paid on average and in broad groups. A defensive coordinator needs one answer per call: in this situation, against this quarterback, lean blitz or not? "
+         "The matrix below crosses the seven down-and-distance situations with the five quarterback archetypes of Section 4.2. "
+         f"One model on the {V('def.era.ftn.n', deras.loc['ftn'].dropbacks, 'int')} dropbacks of 2022-2026 gives each of the 35 cells its own blitz term (FTN's calls; offense-season, defense-season and situation-cell fixed effects; yards to go; standard errors clustered by game). "
+         "Because many cells are thin, each cell's edge is pulled toward its situation's edge in proportion to its noise (empirical Bayes): "
+         f"the spread of true cell edges around their situation is estimated at {V('dm.tau', np.sqrt(dmm.tau2.iloc[0]), 'f3')} EPA per dropback (DerSimonian-Laird). At zero, the data show no difference between quarterback types beyond noise, so every cell takes its situation's edge. "
+         "The lean is blitz if the stabilized edge is above +0.02 EPA per dropback, don't blitz if below -0.02, and mix in between. "
+         "A lean is marked firm (*) only if the cell's own p-value passes a 10% Benjamini-Hochberg false discovery rate across the 35 cells. "
+         "The threshold of 0.02, about the size of the overall edge, is a judgment call; the interactive version shows every cell's numbers so a reader can apply another.</p>")
+SHORTA = ["Pocket, quick release", "Pocket, holds the ball", "Mobile, quick release", "Mobile, extends plays", "Backup / low volume"]
+assert dmm.tau2.iloc[0] == 0 and (dmm.certainty != "Firm").all()
+rows = []
+for s_ in SITS[1:]:
+    g_ = dmm.xs(s_, level=0)
+    cells_ = [s_, f"{g_.lean.iloc[0]} {e3(f'dm.{s_}.shrunk', g_.shrunk_edge.iloc[0])}"]
+    for a_ in ARCH:
+        x = g_.loc[a_]
+        cells_.append(f"{e3(f'dm.{s_}.{a_}.edge', x.edge)} ({f3(f'dm.{s_}.{a_}.se', x.se)}){' †' if x.certainty == 'Too few plays' else ''}")
+    rows.append(cells_)
+H.append(table(["Situation", "Lean and stabilized edge, every quarterback type"] + [f"{x}: own edge (SE)" for x in SHORTA], rows))
+_nf = int((dmm.certainty == "Firm").sum())
+_lean = dmm.lean.groupby(level=0).first()
+assert set(_lean[_lean == "Blitz"].index) == {"1st down", "2nd & 1-6", "3rd & 10+", "4th down"} and (_lean != "Don't blitz").all()
+H.append(f"<p>† marks a cell with fewer than 150 blitzes. {V('dm.firm', _nf, 'int')} of the 35 cells are firm. The stabilized edge leans blitz on first down, second and 1-6, third and 10 or more, and fourth down, and is a mix elsewhere; first down and second and 1-6 sit barely above the 0.02 line. "
+         "None of these situation edges is significant on its own (Section 3.7), and the fourth-down edge rests on few plays. "
+         "Backups have the highest own edge in most rows, which is worth following up, but the differences between quarterback types are no larger than chance would produce. "
+         "The matrix therefore supports one general lean, that a little more blitzing would not hurt, and not a different call for each quarterback. "
+         "An earlier version built on all eleven seasons leaned blitz in most cells and marked three as firm; those leans relied on the 2016-2021 counts and are withdrawn.</p>")
+H.append(f"<p>The {a('interactive version', 'https://claude.ai/artifact/EH6sFDu15CphstfQco25jN')} uses the same 2022-2026 data and shows every cell's edge, confidence interval, sack, pressure, big-play and conversion rates. It also filters by the offense's formation (under center, shotgun or pistol, empty) and by score (offense trailing by 9+, within 8, leading by 9+). "
+         "Each filtered cell is pulled toward the main matrix's stabilized cell, with the spread of true departures estimated once over all filtered cells. "
+         f"That spread is {V('dm.tau_f', np.sqrt(dmf.tau2.iloc[0]), 'f3')}: no formation or score filter moves cells by more than noise would, so the filtered views show each look's own numbers while the leans stay with the main matrix.</p>")
 
 SECTION[0] = "Appendix A. Data"
 H.append("<h2>Appendix A. Data and sample construction</h2>")
@@ -924,7 +1009,7 @@ H.append(f"<p><b>Sample.</b> Every quarterback dropback (nflverse's dropback fla
          f"{V('data.reg.n', _reg, 'int')} in the regular season and {V('data.post.n', _post, 'int')} in the playoffs. "
          "Seasons 2016-2025 are complete; 2026 includes games through November 26, 2026, and 2026 quarterback labels use Weeks 1-11. "
          f"For 2016-2021 the rusher count is Next Gen Stats' ({V('def.era.ngs_charted.n', deras.loc['ngs_charted'].dropbacks, 'int')} dropbacks); for 2022-2026 it is FTN's. "
-         f"In 2022 both providers charted the same plays ({V('def.overlap.plays', dmap.plays.sum(), 'int')} dropbacks with both counts), which is what Section 1.5 uses to translate one onto the other.</p>")
+         f"In 2022 both providers charted the same plays ({V('def.overlap.plays', dmap.plays.sum(), 'int')} dropbacks with both counts), which is what Section 1.5 uses to translate one onto the other and to test the translation. The headline sample is the 2022-2026 part.</p>")
 rows = []
 for yr, g in d.groupby("season"):
     rows.append([str(yr) + (" (through Nov. 26)" if yr == 2026 else ""), "Next Gen Stats" if yr <= 2021 else "FTN", V(f"data.season.{yr}.games", g.game_id.nunique(), "int"),
