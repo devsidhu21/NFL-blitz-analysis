@@ -151,6 +151,13 @@ DEFS = [
     ("Lead - propensity weighting", "lead/propensity_weighting"),
     ("Lead - joint look model", "lead/joint_model"),
     ("Lead - quarterback", "lead/quarterback"),
+    ("Team - value of blitz rate", "team/rate_value"),
+    ("Team - what a blitz trades", "team/trade"),
+    ("Team - do splits repeat", "team/repeatability"),
+    ("Team - true spread", "team/true_spread"),
+    ("Team - simulated pressure", "team/simulated_pressure"),
+    ("Team - how drives end", "team/drive_points"),
+    ("Team - opponents", "team/opponents"),
     ("Decision matrix (all views)", "decision/matrix_long"),
     ("Fact-check - paper numbers", "factcheck_report"),
 ]

@@ -16,6 +16,8 @@ Thin cells are stabilized by empirical-Bayes shrinkage, shrunk = w * cell + (1 -
     only as far as their own data support).
 
 Lean (on the shrunk edge): "Blitz" if above +0.02 EPA per dropback, "Don't blitz" if below -0.02, otherwise "Mix".
+Drive check: a "Blitz" lean becomes "Mix" in a situation where drives with a blitz ended in touchdowns more often at the 5% level
+(team_value.py, out/team/drive_points.csv), because the two measures of the same call then disagree. On 2022-2026 that is first down.
 Firm vs less certain: a lean is firm only if the cell's own p-value passes a 10% Benjamini-Hochberg false discovery rate across
 the matrix's cells; cells with fewer than 150 blitzes are marked "Too few plays".
 Outputs: out/decision/matrix_long.csv and matrix.json (for the web page).
@@ -139,6 +141,11 @@ M["q_value"] = np.nan
 for (fo, sc), g in M.groupby(["formation", "score"]):
     M.loc[g.index, "q_value"] = bh(g.p_value)
 M["lean"] = np.where(M.shrunk_edge > THRESH, "Blitz", np.where(M.shrunk_edge < -THRESH, "Don't blitz", "Mix"))
+drive = pd.read_csv(f"{_OUT}/team/drive_points.csv").query("outcome == 'td'").set_index("situation")
+CONFLICT = [s_ for s_ in SITS if drive.effect[s_] > 0 and drive.p[s_] < 0.05]
+M["drive_conflict"] = M.situation.isin(CONFLICT)
+M.loc[M.drive_conflict & (M.lean == "Blitz"), "lean"] = "Mix"
+print("drives end worse for the defense after a blitz:", CONFLICT)
 M["certainty"] = np.where(M.expected_blitzes < MIN_BLITZ, "Too few plays", np.where(M.q_value < FDR, "Firm", "Less certain"))
 print("tau main", round(np.sqrt(tau_main), 4), "tau filters", round(np.sqrt(tau_f), 4))
 for (fo, sc), g in M.groupby(["formation", "score"], sort=False):
@@ -154,7 +161,7 @@ json.dump(js, open(f"{OUT}/matrix.json", "w"))
 F = ["dropbacks", "expected_blitzes", "blitz_rate", "edge", "se", "p_value", "q_value", "target", "weight", "shrunk_edge", "sack_blitz", "sack_no_blitz",
      "explosive_blitz", "explosive_no_blitz", "pressure_blitz", "pressure_no_blitz", "conv_blitz", "conv_no_blitz"]
 LC, CC = {"Blitz": "B", "Don't blitz": "N", "Mix": "M"}, {"Firm": "F", "Less certain": "L", "Too few plays": "T"}
-web = {"sits": SITS, "archs": ARCH, "forms": FORMS, "scores": SCORES, "fields": ["s", "a"] + F + ["lean", "cert"], "m": {}}
+web = {"sits": SITS, "archs": ARCH, "forms": FORMS, "scores": SCORES, "fields": ["s", "a"] + F + ["lean", "cert"], "drive_conflict": [SITS.index(s_) for s_ in CONFLICT], "m": {}}
 for fo in FORMS:
     for sc in SCORES:
         web["m"][f"{fo}||{sc}"] = [[SITS.index(r.situation), ARCH.index(r.archetype)] + [None if pd.isna(getattr(r, f)) else round(float(getattr(r, f)), 4) for f in F]
