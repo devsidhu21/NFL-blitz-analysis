@@ -41,6 +41,7 @@ Figures cover the regular season and playoffs. The first three findings and Sect
 | **Checks** | |
 | `scripts/verify_independent.py` | Recomputes the research-notes tables from the raw files with separate code (217 checks). |
 | `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,244 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
+| `scripts/film_sample_2022.py` | Draws the blind film check of 2022 pass plays: 12 random games, every dropback where Next Gen Stats and FTN disagree on blitz or no blitz, plus plays where they agree as controls. `--score` compares a filled-in workbook with both providers. |
 | `scripts/make_notebook.py` | Packages the fact-checker as a self-contained notebook. |
 | **Reports** | |
 | `scripts/make_paper_html.py` | Writes the paper draft and the registry of every number in it (`out/paper_claims.csv`). |
