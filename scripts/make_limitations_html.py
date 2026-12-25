@@ -149,7 +149,7 @@ rows = [
      "Treated as the most blitzing could plausibly be worth on runs, because both kinds of flag error favor the blitz.",
      "Cannot rule out that blitzing costs the defense on early-down runs, which is what the first-down conclusion needs."],
     ["Film check of Rule 1 (not yet done)", "Major", "Whether the run flag can be trusted",
-     "Not started. Protocol in paper Section 5.6: chart a random sample of 300-500 early-down runs from All-22 film (were five or more defenders sent at the snap?) and measure agreement with the flag.",
+     "Not started. Protocol in paper Section 5.7: chart a random sample of 300-500 early-down runs from All-22 film (were five or more defenders sent at the snap?) and measure agreement with the flag.",
      "Needs All-22 access and charting time (Devin).", "Until done, run-play results stay upper bounds."],
     ["Blitz tendency as a stand-in (public data)", "Major", "An alternative without tracking",
      "A defense's situational blitz rate on passes predicts only a third of its actual calls and implies a pass-play effect of 0.35 EPA vs 0.016 measured directly.",
@@ -186,7 +186,7 @@ H.append(table(HDR, rows))
 H.append("<h2>6. How far the checking goes</h2>")
 rows = [
     ["Same author for analysis and checks", "Major", "Confidence in every number",
-     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 1,192 paper numbers and 52 quarterback labels with separate code (1,244 of 1,244 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
+     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 1,300 paper numbers and 52 quarterback labels with separate code (1,352 of 1,352 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
      "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (25.6% blitz rate, +0.021 edge, 2022-2026) with their own code."],
     ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
      "Some background sources were read from search-result text rather than opened; one (Burke 2008) could not be opened. Every source cited in the paper draft has now been opened (the last five on December 19, 2026).", "Status of each source in the fact-check log.", "Open the remaining 'Indexed' background sources (not cited in the paper) if they are used."],
