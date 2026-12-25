@@ -256,7 +256,7 @@ SRC = {
 
 H = []
 H.append("<h1>When to Send Pressure: The Game Theory of Blitzing in the NFL by Down, Distance, Personnel, Formation and Quarterback</h1>")
-H.append("<p><i>Working draft, December 23, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests, a decision matrix for the play caller and the data. "
+H.append("<p><i>Working draft, December 25, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests, a decision matrix for the play caller and the data. "
          "New in this draft: the headline, third-down, late-game and decision-matrix results use 2022-2026, where one provider charted every play, because the translated 2016-2021 counts failed a check (Section 1.5). Numbers come from the "
          f"{a('nfl blitz data tables', SHEET_URL)} and are checked in the {a('nfl blitz fact-check log', FACTLOG_URL)}; see the {a('nfl blitz research', NOTES_URL)} notes for full tables. "
          "Every number in this draft is listed, with how to recompute it, in the fact-check notebook described in the log.</i></p>")
@@ -274,9 +274,9 @@ H.append(
     f"Defenses blitzed on {pct('def.era.ftn.rate', _ld.blitz_rate)} of dropbacks. "
     f"With controls for offense, defense, field position, score and quarter, blitzes gave up {V('abs.ftn.edge', _ld.edge, 'f3')} fewer expected points per dropback "
     f"(95% CI {V('abs.ftn.ci_low', _ld.ci_low, 'f3')} to {V('abs.ftn.ci_high', _ld.ci_high, 'f3')}). "
-    f"The evidence is modest: propensity weighting gives {e3('lead.ps.edge', lps.edge)} (p = {V('lead.ps.p', lps.p_value, 'pval')}), and no down-and-distance situation is significant on its own. "
+    f"The evidence is modest: propensity weighting on 2022-2025 gives {e3('lead.ps.edge', lps.edge)} (p = {V('lead.ps.p', lps.p_value, 'pval')}), and no down-and-distance situation is significant on its own. "
     f"On third and 10 or more, blitzes raised the sack rate by {V('lead.up.third_long.sack', _l10.blitz_effect, 'up1')} points without lowering conversions. "
-    f"Simulated pressures, four-man rushes that include a linebacker or defensive back, gave up {V('rush_model.a.sim.fewer', rtx('a', 'sim').epa_vs_baseline, 'less3')} fewer expected points than standard four-man rushes, though that result does not survive a correction for many tests. "
+    f"In 2022-2025, simulated pressures, four-man rushes that include a linebacker or defensive back, gave up {V('rush_model.a.sim.fewer', rtx('a', 'sim').epa_vs_baseline, 'less3')} fewer expected points than standard four-man rushes, though that result does not survive a correction for many tests. "
     "Blitz calls streak within games and are moderately predictable, but predictable blitzes paid no less. "
     f"Adding 2016-2021 raises the edge to {V('abs.one.edge', _one.edge, 'f3')}, but the older rusher counts fail a check on the one season both providers charted, so that figure may be too high. "
     "By expected points, defenses blitz slightly less than equilibrium predicts; because blitzes widen the spread of outcomes, part of that gap may reflect defenses weighing risk.</p>")
@@ -386,7 +386,7 @@ H.append(f"<li><b>Numbers against the protection.</b> Offenses used five-man pas
          f"Against six defenders on the line, the usual answer is a half slide, in which the center slides toward the player most likely to become a fifth rusher; that leaves one defender unblocked, and the quarterback must throw hot, usually to an underneath route ({a('PFF, Lee 2022', SRC['pff_lee'])}). "
          "A blitz forces that choice: keep more players in to block, or get the ball out before the free rusher arrives.</li>")
 H.append(f"<li><b>Less time to throw.</b> Quarterbacks released the ball in {V('s10.ttt_blitz', ttt_b, 'f2')} seconds against blitzes and {V('s10.ttt_no_blitz', ttt_n, 'f2')} seconds otherwise (2016-2025, excluding sacks).</li>")
-H.append(f"<li><b>More pressure and more sacks.</b> Pressure rose from {pct('s10.pressure_no_blitz', pres_n)} to {pct('s10.pressure_blitz', pres_b)} of dropbacks and sacks from {pct('s10.sack_no_blitz', sack_n)} to {pct('s10.sack_blitz', sack_b)}. "
+H.append(f"<li><b>More pressure and more sacks.</b> Pressure rose from {pct('s10.pressure_no_blitz', pres_n)} to {pct('s10.pressure_blitz', pres_b)} of dropbacks and sacks from {pct('s10.sack_no_blitz', sack_n)} to {pct('s10.sack_blitz', sack_b)} (2016-2025; on FTN's 2022-2025 calls alone, from {pct('lead.s25.sack_no_blitz', r25[r25.blitz == 0].sack.mean())} to {pct('lead.s25.sack_blitz', r25[r25.blitz == 1].sack.mean())}, Section 3.6). "
          f"Sacks are where most of pressure's value lies: hurries and hits lower offensive EPA only slightly, while a sack lowers it sharply ({a('Seth 2023', SRC['seth'])}).</li>")
 H.append(f"<li><b>Confusion.</b> Disguise before the snap aims to confuse the offense's protection call, such as which way the line slides ({a('Bowen 2014', SRC['bowen14'])}). "
          "Simulated pressures aim for the same confusion while rushing only four. "
@@ -642,7 +642,7 @@ H.append(table(["Archetype", "QB-seasons", "Dropbacks", "Blitz rate", "EPA vs bl
 me = qa.loc["Mobile, extends plays"]
 ph = qa.loc["Pocket passer, holds the ball"]
 H.append(f"<p>2016 through November 26, 2026. The edge is smallest against quick-release pocket passers ({e3('qb.arch.Pocket passer, quick release.edge', qa.loc['Pocket passer, quick release'].edge)}), as theory predicts, "
-         f"and about {e3('qb.arch.Mobile, extends plays.edge', me.edge)} against every other group of starters; the intervals for pocket passers who hold the ball ({ci('qb.arch.Pocket passer, holds the ball.edge', ph.ci_low, ph.ci_high)}) "
+         f"and {e3('qb.arch.Mobile, quick release.edge', qa.loc['Mobile, quick release'].edge)} to {e3('qb.arch.Mobile, extends plays.edge', me.edge)} against the other groups of starters; the intervals for pocket passers who hold the ball ({ci('qb.arch.Pocket passer, holds the ball.edge', ph.ci_low, ph.ci_high)}) "
          f"and for mobile quarterbacks who extend plays ({ci('qb.arch.Mobile, extends plays.edge', me.ci_low, me.ci_high)}) exclude zero. "
          f"That runs against the worry that a free rusher simply gets escaped: against every archetype, blitzes lowered the scramble rate (for play-extenders, from {pct('qb.arch.Mobile, extends plays.scramble_no_blitz', me.scramble_no_blitz)} to {pct('qb.arch.Mobile, extends plays.scramble_blitz', me.scramble_blitz)}) "
          f"and raised the sack rate (from {pct('qb.arch.Mobile, extends plays.sack_no_blitz', me.sack_no_blitz)} to {pct('qb.arch.Mobile, extends plays.sack_blitz', me.sack_blitz)}). "
@@ -760,7 +760,7 @@ H.append(f"<p>Over all situations in these seasons, the blitz edge was {e3('off.
          f"blitzing would stop paying over all plays only if blitzes cost the defense more than {f3('off.game.All.break_even_cost', -_g.break_even_run_edge)} expected points per run. "
          f"The strongest case is second and 1-6, where the edge holds on both runs and passes ({e3('off.game.2nd & 1-6.edge_run', _s2.edge_run)} and {e3('off.game.2nd & 1-6.edge_pass', _s2.edge_pass)}; "
          f"all plays {e3('off.game.2nd & 1-6.edge_all', _s2.edge_all)}, p = {V('off.game.2nd & 1-6.p_all', _s2.p_all, 'pval')}). "
-         f"In these three seasons the first-down pass edge is small ({e3('off.game.1st down.edge_pass', _s1.edge_pass)}, p = {V('off.game.1st down.p_pass', _s1.p_pass, 'pval')}), smaller than over 2016-2026 (Section 3.7).</p>")
+         f"In these three seasons the first-down pass edge is small ({e3('off.game.1st down.edge_pass', _s1.edge_pass)}, p = {V('off.game.1st down.p_pass', _s1.p_pass, 'pval')}), close to the 2022-2026 estimate ({e3('lead.sit.c.1st down.edge', -_f1.blitz_effect)}) and smaller than the pooled 2016-2026 one ({e3('def.sit.c.1st down.edge', dsit.loc[('c', '1st down')].edge)}; Section 3.7).</p>")
 H.append(f"<p>On the offense's side, the gain from passing over running was {e3('off.game.All.pass_adv', _g.pass_advantage)} expected points per play at the defense's actual blitz rate, "
          f"and passing was ahead in every situation except third and 1-4, where running did about as well ({e3('off.game.3rd & 1-4.pass_adv', _s34.pass_advantage)}, p = {V('off.game.3rd & 1-4.p_pass_adv', _s34.p_pass_adv, 'pval')}). "
          f"Offenses still ran on {pct('off.game.All.run_share', 1 - _g.pass_share)} of these plays. Neither side is indifferent between its calls: judged by EPA alone, offenses run too often, the pattern Kovash and Levitt found for 2001-2005, "
