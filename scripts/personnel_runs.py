@@ -1,7 +1,6 @@
 """Does blitzing pay less against heavy personnel than against spread once run plays are counted? (paper Section 5.6)
 
-Personnel class = wide receivers actually listed on the field: spread 3+, balanced 2, heavy 0-1. (Section 3 infers the class as
-5 - backs - tight ends, which puts plays with a sixth offensive lineman one class too light; class_check.csv counts them.)
+Personnel class = wide receivers listed on the field, as in Section 3: spread 3+, balanced 2, heavy 0-1.
 
 A. Passes, 2022-2025, FTN's own calls: blitz edge by class, by class and down, and on pressure, sacks and first downs.
    (2026 personnel is not published yet, so 2026 is not used.)
@@ -37,7 +36,7 @@ def receivers(y):
         skill = pos.map(lambda s: sum(s.count(k) for k in ("WR", "RB", "FB", "TE")))
     else:
         n = {k: pd.to_numeric(p.offense_personnel.str.extract(rf"(\d+) {k}")[0]).fillna(0) for k in ("WR", "RB", "TE")}
-        wr, skill = n["WR"], n["WR"] + n["RB"] + n["TE"]
+        wr, skill = n["WR"], p.offense_personnel.fillna("").str.contains(r"\d+ (?:WR|RB|TE)").astype(int)
     p["wr"] = wr.where(skill > 0).astype(float)
     return p[["game_id", "play_id", "wr"]]
 
@@ -98,7 +97,7 @@ def combine(passes, runs, share):
 # ---------------- data ----------------
 wr = pd.concat([receivers(y) for y in range(2016, 2026)], ignore_index=True)
 raw = pd.read_parquet(f"{DATA}/dropbacks_2016_2026.parquet")
-raw = raw[raw.season <= 2025].merge(wr, on=["game_id", "play_id"], how="left")
+raw = raw[raw.season <= 2025].rename(columns={"off_wr": "wr"})
 overlap = raw[(raw.season == 2022) & (raw.ngs_rushers > 0)]
 share_blitz = overlap.groupby(overlap.ngs_rushers.clip(upper=7).astype(int)).blitz.mean()
 raw["call"] = np.where(raw.season <= 2021, raw.rushers.clip(upper=7).map(share_blitz), raw.blitz)
@@ -163,12 +162,6 @@ near_ftn = near[near.season >= 2022]
 near_run = edges(r[r.yardline_100 <= 10], "call", fe=FE + " + yard")
 near_pass = inside[(inside.era == "2022-2025") & (inside.outcome == "epa")].reset_index(drop=True)
 combine(near_pass, near_run, pass_share(near_ftn, runs_now[runs_now.yardline_100 <= 10])).to_csv(f"{OUT}/inside_10_all_plays.csv", index=False)
-
-# ---------------- E. how often Section 3's inferred class differs ----------------
-inferred = 5 - ftn.off_pers.str[0].astype(int) - ftn.off_pers.str[1].astype(int)
-ftn_check = ftn.assign(inferred=np.select([inferred >= 3, inferred == 2], CLASSES[:2], CLASSES[2]))
-pd.crosstab(ftn_check.inferred, ftn_check.cls).to_csv(f"{OUT}/class_check.csv")
-edges(ftn_check.assign(class_down=ftn_check.inferred + ftn_check.down_grp), "blitz", by="inferred").to_csv(f"{OUT}/pass_edge_inferred_class.csv", index=False)
 
 pd.set_option("display.width", 250)
 pd.set_option("display.max_columns", 30)
