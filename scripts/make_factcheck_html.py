@@ -1,5 +1,6 @@
 """Generate the 'nfl blitz fact-check log' HTML (claims, sources, verification status)."""
 from config import DATA as _DATA, OUT as _OUT, BDB2020 as _BDB2020, LAST_GAME_DATE_2026  # noqa: E402
+import csv
 import html
 import sys
 
@@ -7,6 +8,19 @@ SHEET_URL = sys.argv[1]
 NOTEBOOK_URL = sys.argv[2] if len(sys.argv) > 2 else "#"
 FOLDER_URL = "https://drive.google.com/drive/folders/1zdfazSlFIFJuynVBgDBMYPQ3sct4Fwhk"
 OUT = f"{_OUT}/factcheck_log.html"
+
+# Fact-check counts come from factcheck_paper.py's last report, so the log cannot drift from the actual run.
+# Run factcheck_paper.py (it writes out/factcheck_report.csv) before this script.
+with open(f"{_OUT}/factcheck_report.csv", newline="") as f:
+    _rep = list(csv.DictReader(f))
+_is_label = [r["key"].startswith("label.") for r in _rep]
+N_NUM = sum(not x for x in _is_label)
+N_LAB = sum(_is_label)
+N_ALL = len(_rep)
+P_NUM = sum(r["status"] == "PASS" for r, x in zip(_rep, _is_label) if not x)
+P_LAB = sum(r["status"] == "PASS" for r, x in zip(_rep, _is_label) if x)
+P_ALL = P_NUM + P_LAB
+FC_ALL = f"{P_ALL:,} of {N_ALL:,}"
 
 
 def a(t, u):
@@ -29,8 +43,8 @@ H = ["<h1>nfl blitz fact-check log</h1>",
 
 H.append("<h2>How to fact-check everything yourself (fastest path)</h2><ol>"
          f"<li><b>Every number in the paper draft (about 10 minutes, no setup).</b> Open the {a('nfl blitz paper fact-check notebook', NOTEBOOK_URL)} (it opens in Google Colab; sign in with your Google account) and choose Runtime, then Run all. "
-         "It downloads the raw public data, rebuilds the data set with code written separately from the analysis, recomputes all 1,455 numbers in the paper plus the 52 quarterback-season labels in Section 4.2, and marks each PASS or FAIL. For the run-play numbers (Sections 1.6, 5.2 and 5.6) it also needs the Big Data Bowl 2020 train.csv from Kaggle. "
-         "Last run December 25, 2026: 1,507 of 1,507 PASS. A lookup cell lets you pull up any single number.</li>"
+         f"It downloads the raw public data, rebuilds the data set with code written separately from the analysis, recomputes all {N_NUM:,} numbers in the paper plus the {N_LAB} quarterback-season labels in Section 4.2, and marks each PASS or FAIL. For the run-play numbers (Sections 1.6, 5.2 and 5.6) it also needs the Big Data Bowl 2020 train.csv from Kaggle. "
+         f"Last run December 25, 2026: {FC_ALL} PASS. A lookup cell lets you pull up any single number.</li>"
          "<li><b>Outside sources (about 30 minutes).</b> Work down the Published statistics and Academic citations tables below. Each row gives the link, the exact claim, and what was found. Start with the figures the paper quotes as numbers: Opta (42.7% vs 31.5%), FTN team blitz rates, and ESPN's 2.36-second time to throw.</li>"
          "<li><b>Comparisons with other people's data.</b> The notebook also prints FTN's published 2023 and 2024 team blitz rates next to ours (all eight teams within 0.4 points in 2024; within 1.4 in 2023) and checks the Next Gen Stats time-to-throw input against ESPN.</li>"
          "<li><b>Research notes and data sheet.</b> verify_independent.py (in the folder) recomputes 217 values in the research notes from the raw files: 217 of 217 matched on November 28, 2026. It needs the analysis tables, so run build_dataset.py and analyze_blitz.py first.</li>"
@@ -43,7 +57,7 @@ H.append("<h2>Summary</h2><ul>"
          "<li><b>Published statistics:</b> 24 articles and data pages re-opened. 19 matched as written. Five needed corrections: one wrong season, two descriptions that went beyond what the source says, one missing season label, and one inference of ours that read as the source's claim.</li>"
          "<li><b>Academic citations:</b> 14 checked. Eight had incomplete or wrong bibliographic details (author names, titles, journal or pages), now fixed. The findings attributed to each paper matched. One source (Burke 2008) could not be opened because the archive site did not respond; its details come from a Cornell course blog that cites it.</li>"
          "<li><b>Replication:</b> an independent analysis in your Drive (groundwork_report.md, folder \"NFL Blitz Game Theory Research\") reproduced the main league-wide numbers to within about 0.01 EPA per play. It differs on two-back personnel; the collaboration notes doc explains why (fullbacks).</li>"
-         "<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks, Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, Section 1.6 on blitzes on run plays, Section 5 on the offense's side of the game, Section 4.7 on propensity weighting, Section 6 on further equilibrium tests, Section 7's decision matrix, Section 8 on what a team can use, the conclusion's table and Appendix A on the data, is recomputed by factcheck_paper.py from the raw files: 1,507 of 1,507 (1,455 numbers and 52 labels) matched exactly at printed precision, including regression standard errors and p-values.</li>"
+         f"<li><b>Paper draft:</b> every number printed in the paper, including Section 4 on quarterbacks, Sections 1.5, 3.7 and 3.8 on one blitz definition across all eleven seasons, Section 1.6 on blitzes on run plays, Section 5 on the offense's side of the game, Section 4.7 on propensity weighting, Section 6 on further equilibrium tests, Section 7's decision matrix, Section 8 on what a team can use, the conclusion's table and Appendix A on the data, is recomputed by factcheck_paper.py from the raw files: {FC_ALL} ({P_NUM:,} numbers and {P_LAB} labels) matched exactly at printed precision, including regression standard errors and p-values.</li>"
          "<li><b>Files:</b> earlier versions were moved to Drive trash after being superseded, or renamed \"ok to delete\" where Drive did not allow it. Use the files in the folder.</li></ul>")
 
 H.append("<h2>What changed in the December 25 version (what a team can use, and a conclusion)</h2><ul>"
@@ -239,7 +253,7 @@ data_rows = [
     ("Personnel blitz rates and edges (11, 12, 13, 21, 22), 2016-2025", "Offensive personnel", "Recomputed, fullbacks counted as backs"),
     ("Under center 38.4%, edge +0.047; play action +0.043; screen -0.059", "Formation; Pre-snap features", "Recomputed"),
     ("Team blitz rates and edges, 2017-2026", "Team summary by season", "Recomputed for MIN, SEA, CIN, TB, BAL in 2017, 2019, 2021, 2025, 2026"),
-    ("Paper draft: every printed number (formation, personnel class, rush type by formation, joint model, quarterback section)", "Paper - tabs; QB - tabs; Fact-check - paper numbers", "Recomputed: 829 of 831 numbers and 50 of 50 QB labels match (factcheck_paper.py / notebook)"),
+    ("Paper draft: every printed number (formation, personnel class, rush type by formation, joint model, quarterback section)", "Paper - tabs; QB - tabs; Fact-check - paper numbers", f"Recomputed: {P_NUM:,} of {N_NUM:,} numbers and {P_LAB} of {N_LAB} QB labels match (factcheck_paper.py / notebook)"),
     ("Paper regressions: joint model, who gets blitzed, edge with QB controls, edge by archetype", "Paper - joint model; QB - who gets blitzed; QB - edge with QB controls; QB - edge by type in-game", "Recomputed with separate code (own fixed-effect and clustered standard-error routines): estimates, SEs and p-values match"),
     ("Run-play flag and the offense's side: flag from the raw Big Data Bowl 2020 file, game matrix, pass designs, anticipation, man vs zone", "Off tabs",
      "Recomputed with separate code (own flag, joins, tendencies, fixed-effect and clustered standard-error routines): all match"),
