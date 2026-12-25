@@ -1,7 +1,9 @@
 """Blitz decision matrix: down-and-distance situation by quarterback archetype, for every formation and score filter.
 
+Sample: 2022-2026, where FTN charted every play (the paper's lead sample; see lead_sample.py for why 2016-2021 is left out).
+
 For each filter (formation x score state, "All" included) one model is fit on the dropbacks in that filter:
-    EPA ~ sum over (situation, archetype) cells of [cell indicator x one-definition blitz probability] + yards to go
+    EPA ~ sum over (situation, archetype) cells of [cell indicator x blitz] + yards to go
           | offense-season + defense-season + situation cell (down-distance group x field position x score margin x quarter)
 with standard errors clustered by game. Edge = minus the cell's coefficient (positive favors blitzing).
 
@@ -15,7 +17,7 @@ Thin cells are stabilized by empirical-Bayes shrinkage, shrunk = w * cell + (1 -
 
 Lean (on the shrunk edge): "Blitz" if above +0.02 EPA per dropback, "Don't blitz" if below -0.02, otherwise "Mix".
 Firm vs less certain: a lean is firm only if the cell's own p-value passes a 10% Benjamini-Hochberg false discovery rate across
-the matrix's cells; cells with fewer than 150 blitzes (one-definition expected count) are marked "Too few plays".
+the matrix's cells; cells with fewer than 150 blitzes are marked "Too few plays".
 Outputs: out/decision/matrix_long.csv and matrix.json (for the web page).
 """
 from config import DATA as _DATA, OUT as _OUT  # noqa: E402
@@ -28,15 +30,14 @@ import pyfixest as pf
 OUT = f"{_OUT}/decision"
 os.makedirs(OUT, exist_ok=True)
 d = pd.read_parquet(f"{_DATA}/dropbacks_2016_2026.parquet")
-pid = pd.concat([pd.read_parquet(f"{_DATA}/play_by_play_{y}.parquet", columns=["game_id", "play_id", "passer_id"]) for y in range(2016, 2027)])
+d = d[d.season >= 2022].copy()
+pid = pd.concat([pd.read_parquet(f"{_DATA}/play_by_play_{y}.parquet", columns=["game_id", "play_id", "passer_id"]) for y in range(2022, 2027)])
 d = d.merge(pid, on=["game_id", "play_id"], how="left")
 prof = pd.read_csv(f"{_OUT}/qb/qb_season_profiles.csv")
 d = d.merge(prof[["season", "qb_id", "archetype"]].rename(columns={"qb_id": "passer_id"}), on=["season", "passer_id"], how="left")
 d["archetype"] = d.archetype.fillna("Backup / low volume")
 
-b = d[(d.season == 2022) & (d.ngs_rushers > 0)]
-pmap = b.groupby(b.ngs_rushers.clip(upper=7).astype(int)).blitz.mean().to_dict()
-d["p_ftn"] = np.where(d.season <= 2021, d.rushers.clip(upper=7).map(pmap), d.blitz.astype(float))
+d["p_ftn"] = d.blitz.astype(float)
 
 
 def sit(a, t):
