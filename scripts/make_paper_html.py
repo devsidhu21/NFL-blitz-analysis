@@ -284,6 +284,8 @@ _sims = {y: tsim.loc[(y, "all", "sim", "four")] for y in ["pressure", "sack", "c
 _fives = {y: tsim.loc[(y, "all", "five", "four")] for y in _sims}
 assert _sims["conv"].p > 0.05 and _sims["explosive"].p > 0.05 and _fives["conv"].p < 0.05 and _fives["explosive"].p < 0.05 and tsim.loc[("pressure", "all", "sim", "five")].p > 0.05
 assert (trep.xs("gain_year", level=1).r < 0).all() and (trep.xs("rate_year", level=1).ci_low > 0).all()
+_dall = tdrv.loc[("All", "td")]
+assert _dall.effect > 0 and _dall.p < 0.05
 H.append(
     "<p>On every passing down, a defensive coordinator decides whether to blitz (send five or more pass rushers) without knowing the offense's call. "
     f"We study {V('def.era.ftn.n', _ld.dropbacks, 'int')} NFL dropbacks from 2022 through November 26, 2026, all charted by one provider (FTN), with 2016-2021 as support. "
@@ -292,11 +294,12 @@ H.append(
     f"(95% CI {V('abs.ftn.ci_low', _ld.ci_low, 'f3')} to {V('abs.ftn.ci_high', _ld.ci_high, 'f3')}), so raising the blitz rate by 10 points would be worth about {V('team.value.game', tval.points_per_game, 'f2')} points a game. "
     f"Nor do blitz results repeat. A defense's blitz rate carries over from one season to the next (correlation {V('team.rep.Defenses.rate_year', trep.loc[('Defenses', 'rate_year')].r, 'f2')}), but its gain from blitzing does not "
     f"({V('team.rep.Defenses.gain_year', trep.loc[('Defenses', 'gain_year')].r, 'f2')}), and neither does a quarterback's drop against the blitz ({V('team.rep.Quarterbacks.gain_year', trep.loc[('Quarterbacks', 'gain_year')].r, 'f2')}). "
-    "Who rushes may matter more than how many. In 2022-2025, simulated pressures, four-man rushes that include a linebacker or defensive back, raised the pressure rate as much as five-man blitzes did, "
-    "without a clear rise in first downs or 20-yard plays, though that lead needs confirming. "
+    "Whether who rushes matters more than how many is an open question. In 2022-2025, simulated pressures, four-man rushes that include a linebacker or defensive back, raised the pressure rate as much as five-man blitzes did, "
+    "without a clear rise in first downs or 20-yard plays, but whether they save points is not settled. "
     f"On third and 10 or more, blitzes raised the sack rate by {V('lead.up.third_long.sack', _l10.blitz_effect, 'up1')} points without lowering conversions. "
-    "By expected points, defenses blitz slightly less than equilibrium predicts, but no down-and-distance situation is significant on its own, and drives with a blitz did not end better for the defense. "
-    "The evidence supports choosing the rush and the moment with care, not blitzing more across the board.</p>")
+    "By expected points, defenses blitz slightly less than equilibrium predicts, but no down-and-distance situation is significant on its own, "
+    f"and drives with a blitz ended in touchdowns {V('team.drive.up.all', _dall.effect, 'up1')} points more often (p = {V('team.drive.All.td.p', _dall.p, 'pval')}). "
+    "A blitz is a trade more than an advantage. The evidence does not support blitzing more across the board, and it leaves open which rush to send and when.</p>")
 
 # ---------- 1. Definitions ----------
 SECTION[0] = "1. Definitions"
@@ -1127,7 +1130,7 @@ _nt = tsim.loc[("epa", "without top five", "sim", "four")]
 _np = tsim.loc[("pressure", "without top five", "sim", "four")]
 _y23 = tsim.loc[("epa", "2023", "sim", "four")]
 H.append("<p>Both pressures got to the quarterback about equally often. The five-man blitz paid for it with more first downs and more big plays; the simulated pressure showed no clear rise in either, which is what keeping seven in coverage is meant to do. "
-         "For a coordinator who wants pressure without giving up a coverage defender, this is the most useful lead in the paper.</p>")
+         "For a coordinator who wants pressure without giving up a coverage defender, this is a lead worth testing.</p>")
 H.append(f"<p>Four cautions keep it a lead. First, five defenses ({html.escape(tuse.top_five)}) ran {pct('team.sim.top5_share', tuse.top_five_share, 0)} of the {V('team.sim.plays', tuse.plays, 'int')} simulated pressures. Without them the pressure gain holds "
          f"({V('team.sim.no5.pressure', _np.effect, 'pts1')} points), but the EPA gain falls to {e3('team.sim.no5.epa', _nt.effect)} and is not significant (p = {V('team.sim.no5.epa.p', _nt.p, 'pval')}). "
          f"Second, the EPA gain was near zero in 2023 ({e3('team.sim.2023.epa', _y23.effect)}). Third, how many simulated pressures there are depends on who charts them: FTN marks {pct('team.sim.share', tuse.share)} of dropbacks, while {a('MatchQuarters', SRC['mq26'])} reports 14% to 20% of early-down plays for 2021-2025, so a film check is needed. "
@@ -1162,10 +1165,10 @@ _all = {y: LV.loc[y] for y in ["sack", "explosive", "conv"]}
 H.append(f"<p>NFL defenses blitz at close to the rate game theory predicts. By expected points they blitz slightly too little, but the gap is small, it is only just significant, and the way drives end does not confirm it. "
          "The blitz rate is not where a defense will find points.</p>")
 H.append(f"<p>A blitz is a trade, not a free gain. It raised the sack rate by {V('team.trade.sack', _all['sack'].effect, 'up1')} points, plays of 20 or more yards by {V('team.trade.explosive', _all['explosive'].effect, 'up1')} and first downs or touchdowns by {V('team.trade.conv', _all['conv'].effect, 'up1')}. "
-         f"On third and 10 or more it raised sacks by {V('lead.up.third_long.sack', _l10.blitz_effect, 'up1')} points without changing how often the offense converted. The time to blitz is when a sack is worth more than the risk of a first down or a big play.</p>")
+         f"On third and 10 or more it raised sacks by {V('lead.up.third_long.sack', _l10.blitz_effect, 'up1')} points without changing how often the offense converted. The time to blitz is when a sack is worth more than the risk of a first down or a big play. Blitzing more often will not make a defense much better, and last season's blitz results do not show who should.</p>")
 H.append("<p>Four points for a staff:</p><ul>"
          "<li><b>Do not build a plan on blitz splits.</b> Neither a defense's gain from blitzing nor a quarterback's drop against it carried over. How well a quarterback plays overall says more about how the blitz will go.</li>"
-         "<li><b>Look at who rushes before adding a rusher.</b> Simulated pressures matched the five-man blitz's pressure rate without a clear cost in first downs or big plays. This is a lead to test on film and in a club's own data.</li>"
+         "<li><b>Treat who rushes as an open question.</b> Simulated pressures matched the five-man blitz's pressure rate without a clear cost in first downs or big plays, but whether they save points is not settled (Section 8.3). A club can test it on film and in its own data.</li>"
          "<li><b>Predictability was not punished.</b> Defenses blitz in streaks and a simple model partly anticipates the call, yet expected blitzes paid no less than surprising ones.</li>"
          "<li><b>Be careful near the goal line.</b> Inside the 10 against heavy personnel, blitzes were costly when the offense passed, so the call there is a bet on the run (Section 5.6).</li></ul>")
 rows = []
