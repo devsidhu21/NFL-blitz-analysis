@@ -3,11 +3,11 @@ from config import DATA as _DATA, OUT as _OUT, BDB2020 as _BDB2020, LAST_GAME_DA
 import html
 import os
 
-PAPER = os.environ.get("PAPER_URL", "https://docs.google.com/document/d/1S9jQKZ5Jyj43DCyeF_riv-PEjdBPZmg5uluiMRqp42I/edit")
-NOTES = os.environ.get("NOTES_URL", "https://docs.google.com/document/d/1vE-Fg0adZqX4V-diZqBgrG-3YfXVgRRmj_Op5Ve26_k/edit")
-SHEET = os.environ.get("SHEET_URL", "https://docs.google.com/spreadsheets/d/1uxo5YICNseaiY9Q7kv_Eb2kbj_W-Ug8dx90LRdoihPw/edit")
-FACTLOG = os.environ.get("FACTLOG_URL", "https://docs.google.com/document/d/1HBcCwq2J7cMofN60QXJSq2viZpT9_Ks_LoxgCwoKPBM/edit")
-NOTEBOOK = os.environ.get("NOTEBOOK_URL", "https://colab.research.google.com/drive/1xg8sCF5W90Ho3BoUKnPI_US9punU9vKG")
+PAPER = os.environ.get("PAPER_URL", "https://docs.google.com/document/d/1LZSvtxGOpHUbVkTbahMnm1q_vPGiR2nhimVQnc2Q2v0/edit")
+NOTES = os.environ.get("NOTES_URL", "https://docs.google.com/document/d/1zWZ2PB0PEnP6rbJKtq4c5MtKLUp2eYnovPx-A_QdU6c/edit")
+SHEET = os.environ.get("SHEET_URL", "https://docs.google.com/spreadsheets/d/1G8tS3_KXZXaSWWvqE7mrCDt40_rPsVASWpGdwtXZzrw/edit")
+FACTLOG = os.environ.get("FACTLOG_URL", "https://docs.google.com/document/d/1jH4eoDFdABdU6lO2iiRyeQRcYwNt4aqyPxL51bi2-wA/edit")
+NOTEBOOK = os.environ.get("NOTEBOOK_URL", "https://colab.research.google.com/drive/1KwF8Qt4xJbsMmMxzMY2UDbcnTXHj76J6")
 FOLDER = "https://drive.google.com/drive/folders/1zdfazSlFIFJuynVBgDBMYPQ3sct4Fwhk"
 E = html.escape
 
@@ -27,13 +27,13 @@ def table(headers, rows):
 HDR = ["Issue", "Severity", "What it affects", "How big (evidence)", "What was done", "Still open"]
 H = ["<h1>nfl blitz limitations and known errors</h1>",
      f"<p><i>Every known weakness in the data, methods and conclusions of the blitz project, with how large it is, what has been done about it, and what is still open. "
-     f"Written November 30, 2026; updated December 23, 2026. Companion to the {a('paper draft', PAPER)}, {a('research notes', NOTES)}, {a('data tables', SHEET)} and {a('fact-check log', FACTLOG)} "
+     f"Written November 30, 2026; updated December 25, 2026. Companion to the {a('paper draft', PAPER)}, {a('research notes', NOTES)}, {a('data tables', SHEET)} and {a('fact-check log', FACTLOG)} "
      f"in the {a('nfl blitz analysis', FOLDER)} folder.</i></p>",
      "<p><b>Severity.</b> <b>Major</b>: could change a headline conclusion or how it should be worded. <b>Moderate</b>: changes the size or certainty of a result, not its direction. "
      "<b>Minor</b>: affects a small number of plays or a secondary table.</p>"]
 
 H.append("<h2>The five that matter most</h2><ol>"
-         "<li><b>Run plays are not charted for blitzes (partly addressed).</b> The main results describe blitzes against pass plays. The break-even test shows the third-down conclusions hold over all plays. The paper now defines a run-play blitz (Section 1.6) and puts runs and passes in one game (Section 5.2), but the only run-play flag available partly records the play's result, so run estimates are upper bounds; whether blitzing costs the defense on early-down runs is still unresolved (section 4).</li>"
+         "<li><b>Run plays are not charted for blitzes (partly addressed).</b> The main results describe blitzes against pass plays. A break-even test (2017-2019) shows how much worse blitzes would have to do against runs to cancel what they gain against passes, but the pass edges it starts from use the older counts (section 1). The paper now defines a run-play blitz (Section 1.6) and puts runs and passes in one game (Section 5.2), but the only run-play flag available partly records the play's result, so run estimates are upper bounds; whether blitzing costs the defense on early-down runs is still unresolved (section 4).</li>"
          "<li><b>Blitz calls are not random.</b> A positive blitz edge can mean defenses blitz too little, or that they blitz when they see something favorable before the snap. The controls rule out team, quarterback and same-game explanations, not play-by-play reads (section 3).</li>"
          "<li><b>The 2016-2021 rusher counts partly record the play's result.</b> On the 2022 plays both providers charted, the translated Next Gen Stats count makes a blitz look far better than FTN's own call does (sack effect +6.4 vs +1.6 points; the gap excludes zero). The headline now uses 2022-2026 only, charted by one provider throughout; results that need 2016-2021 may be too favorable to the blitz (section 1).</li>"
          "<li><b>The headline is a small effect with modest evidence.</b> The 2022-2026 edge is 0.021 EPA per dropback (95% CI 0.001 to 0.041, p = 0.041). Propensity weighting gives +0.018 and is not significant (p = 0.118), and no down-and-distance situation or other subgroup holds up on its own (section 3).</li>"
@@ -43,7 +43,7 @@ H.append("<h2>The five that matter most</h2><ol>"
 H.append("<h2>1. Data sources and coverage</h2>")
 rows = [
     ["Blitz definition is a count (5+ rushers)", "Moderate", "Every blitz rate and edge",
-     "PFF counts by who rushes (a linebacker in a four-man rush is a blitz), so its league rate runs near 33% vs about 27% here.",
+     "PFF counts by who rushes (a linebacker in a four-man rush is a blitz), so its league rate runs near 33% vs 25.6% here in 2022-2026 (27.1% as charted over 2016-2026).",
      "Count definition used throughout; rush types (simulated pressure) reported separately. Who-rushes check (paper Section 3.8): on 2022-2025, counting four-man rushes with a linebacker or DB as blitzes raises the rate from 24.8% to 29.9% and the edge from +0.017 to +0.027. The conclusion does not depend on the definition.",
      "Who-rushes results exist only for 2022-2025 (FTN blitzer counts)."],
     ["2016-2021 rusher counts partly record the result", "Major", "Any result that uses 2016-2021: pooled edges, third and long, Sections 3.1-3.3, 3.5, 3.6, 4, 5.2 and 6.3",
@@ -95,7 +95,7 @@ rows = [
      "Expected points come from the nflverse model; they do not adjust for opponent strength and value sacks and incompletions by field position.",
      "Success rate, first-down rate, sacks and explosives reported alongside.", "No check with an alternative expected-points model."],
     ["Average EPA ignores risk", "Moderate", "Late-game and close-score advice",
-     "A blitz widens outcomes (sacks 5.6% to 8.1%, 20+ yard plays 7.8% to 9.4%); average EPA treats a gamble and a sure thing alike.",
+     "A blitz widens outcomes (2016-2025: sacks 5.6% to 8.1%, 20+ yard plays 7.8% to 9.4%; on FTN's 2022-2025 calls alone, sacks 6.1% to 7.9%); average EPA treats a gamble and a sure thing alike.",
      "Trade-off table in the paper; win probability as the payoff for 4th-quarter dropbacks within 8 points, 2022-2026 (paper 6.4): blitz edge +0.08 win-probability points per dropback overall (p 0.631), +0.36 when the defense trails (p 0.072).",
      "No row is significant and the trailing-vs-leading gap is not either (p 0.565); two-minute situations not split out."],
     ["Success rate and EPA can disagree", "Moderate", "Third-and-long conclusions",
@@ -135,8 +135,8 @@ H.append("<h2>4. The run-play gap in detail</h2>")
 H.append("<p>Everything tried so far to measure blitzes against the run, and what each can and cannot show.</p>")
 rows = [
     ["Break-even test", "Moderate", "Whether conclusions hold over all plays",
-     "Blitzing would have to cost 0.60-0.72 EPA on every run to cancel the 3rd & 5+ edge (implausible), but only 0.027 on 1st down (plausible).",
-     "Third-down conclusions stated for all plays; early downs for passes.", "Assumes the blitz rate is the same on runs and passes."],
+     "In 2017-2019 (paper 5.2), blitzes would have to cost the defense more than 0.056 EPA per run to cancel the all-situations edge, 0.597 on 3rd & 10+ and 1.318 on 3rd & 5-9 (implausible), but only 0.014 on 1st down (plausible).",
+     "Reported in paper 5.2 as a bound. The pass edges it starts from use Next Gen Stats' 2017-2019 counts, which partly record the result (section 1), so the break-even figures may be too generous to the blitz.", "Assumes the blitz rate is the same on runs and passes."],
     ["Big Data Bowl 2024 and 2025 tracking (full plays)", "Major", "A direct run-blitz measure (paper Rule 2)",
      "Both Kaggle downloads now return only a note that the dataset was removed at the host's request (2025 checked November 30, 2024 checked December 2, 2026).",
      "Detection notebook built and tested on simulated data; its approach informed by exploratory checks on one public game; an access-request email to the NFL drafted.", "No data unless the NFL grants access."],
@@ -214,7 +214,7 @@ H.append("<h2>8. Data use and attribution</h2><ul>"
 
 # ---------------- 9. priorities
 H.append("<h2>9. What would close the biggest gaps</h2><ol>"
-         "<li>Chart a random sample of about 600 early-down runs from 2025 All-22 film, plus about 150 passes to check the charting against FTN.</li>"
+         "<li>Chart the blind film sample of 2017-2019 early-down runs (the run blitz film charting sheet) to check Rule 1, and chart a sample of the 2022 passes where Next Gen Stats and FTN disagree to see which count is right.</li>"
          "<li>Re-run the out-of-sample check when 2026 is complete and again after 2027, so the test period is long enough to tell shrinkage from noise.</li>"
          "<li>Have someone outside the project rebuild the two headline numbers from the raw files.</li></ol>")
 
