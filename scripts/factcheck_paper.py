@@ -51,7 +51,7 @@ def fetch(tag, name):
 # ------------------------------------------------------------------ 1. raw data
 PBP_COLS = ["game_id", "play_id", "season", "season_type", "week", "game_date", "posteam", "defteam", "down", "ydstogo",
             "yardline_100", "qtr", "score_differential", "qb_dropback", "qb_scramble", "qb_kneel", "play_type", "epa",
-            "first_down", "touchdown", "interception", "fumble_lost", "sack", "yards_gained", "passer_id", "passer", "rusher_id", "wpa"]
+            "first_down", "touchdown", "interception", "fumble_lost", "sack", "yards_gained", "passer_id", "passer", "rusher_id", "wpa", "fixed_drive_result"]
 NGS_QB = {"SHOTGUN": "S", "EMPTY": "S", "WILDCAT": "S", "PISTOL": "P", "SINGLEBACK": "U", "I_FORM": "U", "JUMBO": "U"}
 
 
@@ -1275,6 +1275,123 @@ for k in MCK:
 
 
 
+# ------------------------------------------------------------------ 4j. Sections 8 and 9, what a team can use, written separately from team_value.py
+b, se, p = fe_ols(FT, "epa", ["bl_f", "ydstogo"], CELL2)
+faced = len(FT) / len(FT[["game_id", "defteam"]].drop_duplicates())
+R["team.value.dropbacks"], R["team.value.more"] = faced, faced / 10
+R["team.value.game"], R["team.value.season"] = -b[0] * faced / 10, -b[0] * faced / 10 * 17
+R["team.value.ci_low"], R["team.value.ci_high"] = (-b[0] - 1.96 * se[0]) * faced / 10, (-b[0] + 1.96 * se[0]) * faced / 10
+for yv, nm in [("sack", "sack"), ("expl_f", "explosive"), ("fd_f", "conv")]:
+    R[f"team.trade.{nm}"] = fe_ols(FT, yv, ["bl_f", "ydstogo"], CELL2)[0][0]
+for s_, g in FT.groupby("sit"):
+    R[f"team.sit.{s_}.rate"] = g.bl.mean()
+b, se, p = fe_ols(FT, "epa", SPT + ["ydstogo"], GAME2)
+for i, s_ in enumerate(SITS):
+    R[f"lead.sit.c.{s_}.ci_low"], R[f"lead.sit.c.{s_}.ci_high"] = -b[i] - 1.96 * se[i], -b[i] + 1.96 * se[i]
+
+# do blitz splits repeat? EPA with offense, defense, cell and yards to go taken out (every play kept)
+Zt = sp.hstack([sp.csr_matrix((np.ones(len(FT)), (np.arange(len(FT)), pd.factorize(FT[c])[0]))) for c in CELL2] + [sp.csr_matrix(FT[["ydstogo"]].to_numpy(float))]).tocsr()
+coef_t = np.linalg.lstsq((Zt.T @ Zt).toarray(), Zt.T @ FT.epa.to_numpy(float), rcond=1e-11)[0]
+FT["adj"] = FT.epa.to_numpy(float) - Zt @ coef_t
+
+
+def unit_gains(frame, unit, need):
+    """{(unit, season): (gain from blitzing, sampling variance)} for units with at least `need` blitzes."""
+    out = {}
+    for key, g in frame.groupby([unit, "season"]):
+        y1, y0 = g.adj[g.bl].to_numpy(), g.adj[~g.bl].to_numpy()
+        if len(y1) >= need and len(y0) > 1:
+            out[key] = (y0.mean() - y1.mean(), y1.var(ddof=1) / len(y1) + y0.var(ddof=1) / len(y0))
+    return out
+
+
+def put_corr(key, pairs):
+    x, y = np.array(pairs, float).T
+    r_ = np.corrcoef(x, y)[0, 1]
+    half = 1.96 / np.sqrt(len(x) - 3)
+    R[key], R[key + ".n"] = r_, len(x)
+    R[key + ".ci_low"], R[key + ".ci_high"] = np.tanh(np.arctanh(r_) - half), np.tanh(np.arctanh(r_) + half)
+
+
+def cochran(gv, tau):
+    w = 1 / (gv[:, 1] + tau ** 2)
+    return (w * gv[:, 0] ** 2).sum() - (w * gv[:, 0]).sum() ** 2 / w.sum()
+
+
+for lab, unit in [("Defenses", "defteam"), ("Offenses", "posteam"), ("Quarterbacks", "passer_id")]:
+    g = FT[FT[unit].notna()]
+    rt_ = {k: v.bl.mean() for k, v in g.groupby([unit, "season"]) if len(v) >= 200}
+    put_corr(f"team.rep.{lab}.rate_year", [(v, rt_[(u, y + 1)]) for (u, y), v in rt_.items() if (u, y + 1) in rt_])
+    ga = unit_gains(g, unit, 60)
+    put_corr(f"team.rep.{lab}.gain_year", [(v[0], ga[(u, y + 1)][0]) for (u, y), v in ga.items() if (u, y + 1) in ga])
+    odd, even = unit_gains(g[g.week % 2 == 1], unit, 30), unit_gains(g[g.week % 2 == 0], unit, 30)
+    put_corr(f"team.rep.{lab}.gain_half", [(odd[k][0], even[k][0]) for k in odd if k in even])
+    gv = np.array(list(ga.values()))
+    R[f"team.spread.{lab}.p"] = stats.chi2.sf(cochran(gv, 0), len(gv) - 1)
+    lo_, hi_, target = 0.0, 1.0, stats.chi2.ppf(0.025, len(gv) - 1)
+    for _ in range(80):  # bisection: the spread at which Q falls to the lower end of its 95% range
+        mid = (lo_ + hi_) / 2
+        lo_, hi_ = (mid, hi_) if cochran(gv, mid) > target else (lo_, mid)
+    R[f"team.spread.{lab}.high"], R[f"team.spread.{lab}.share"] = lo_, lo_ ** 2 / (lo_ ** 2 + gv[:, 1].mean())
+qh = {}
+for key, g in FT[FT.passer_id.notna()].groupby(["passer_id", "season"]):
+    cells_ = [g.epa[(g.bl == v) & (g.week % 2 == h_)] for v in (True, False) for h_ in (1, 0)]
+    if min(len(c) for c in cells_) >= 30:
+        qh[key] = [c.mean() for c in cells_]  # blitz odd, blitz even, other odd, other even
+qh = np.array(list(qh.values()))
+R["team.qb.blitz"] = np.corrcoef(qh[:, 0], qh[:, 1])[0, 1]
+R["team.qb.other"] = (np.corrcoef(qh[:, 2], qh[:, 1])[0, 1] + np.corrcoef(qh[:, 3], qh[:, 0])[0, 1]) / 2
+
+# simulated pressure, 2022-2025
+T5 = FT[FT.season <= 2025].copy()
+four_ = T5.rushers == 4
+T5["k_sim"], T5["k_std"] = (four_ & (T5.n_blitzers > 0)).astype(float), (four_ & ~(T5.n_blitzers > 0)).astype(float)
+T5["k_five"], T5["k_six"], T5["k_d8"] = (T5.rushers == 5).astype(float), (T5.rushers >= 6).astype(float), (T5.rushers <= 3).astype(float)
+RTS = ["k_sim", "k_five", "k_six", "k_d8", "ydstogo"]
+for yv, nm in [("pres", "pressure"), ("sack", "sack"), ("fd_f", "conv"), ("expl_f", "explosive"), ("succ_f", "success"), ("epa", "epa")]:
+    if nm != "epa":
+        b, se, p = fe_ols(T5, yv, RTS, CELL2)
+        R[f"team.sim.sim.{nm}"], R[f"team.sim.sim.{nm}.p"], R[f"team.sim.five.{nm}"], R[f"team.sim.five.{nm}.p"] = b[0], p[0], b[1], p[1]
+    b, se, p = fe_ols(T5, yv, ["k_sim", "k_std", "k_six", "k_d8", "ydstogo"], CELL2)
+    R[f"team.simfive.{nm}"], R[f"team.simfive.{nm}.p"] = b[0], p[0]
+by_team = T5.groupby("defteam").k_sim.sum().sort_values()
+R["team.sim.plays"], R["team.sim.top5_share"], R["team.sim.share"] = T5.k_sim.sum(), by_team.iloc[-5:].sum() / T5.k_sim.sum(), T5.k_sim.mean()
+N5 = T5[~T5.defteam.isin(by_team.index[-5:])]
+R["team.sim.no5.pressure"] = fe_ols(N5, "pres", RTS, CELL2)[0][0]
+b, se, p = fe_ols(N5, "epa", RTS, CELL2)
+R["team.sim.no5.epa"], R["team.sim.no5.epa.p"] = b[0], p[0]
+R["team.sim.2023.epa"] = fe_ols(T5[T5.season == 2023], "epa", RTS, CELL2)[0][0]
+
+# how drives end
+fdr = FT.fixed_drive_result
+FT["end_td"] = (fdr == "Touchdown").astype(float)
+FT["end_net"] = 7.0 * (fdr == "Touchdown") + 3.0 * (fdr == "Field goal") - 7.0 * (fdr == "Opp touchdown") - 2.0 * (fdr == "Safety")
+FT["yard"] = FT.yardline_100.astype(int)
+for yv, nm in [("end_td", "td"), ("end_net", "net")]:
+    b, se, p = fe_ols(FT, yv, ["bl_f", "ydstogo"], CELL2 + ["yard"])
+    R[f"team.drive.All.{nm}"], R[f"team.drive.All.{nm}.p"] = b[0], p[0]
+    b, se, p = fe_ols(FT, yv, SPT + ["ydstogo"], CELL2 + ["yard"])
+    for i, s_ in enumerate(SITS):
+        R[f"team.drive.{s_}.{nm}"], R[f"team.drive.{s_}.{nm}.p"] = b[i], p[i]
+R["team.drive.up.all"], R["team.drive.up.first"] = R["team.drive.All.td"], R["team.drive.1st down.td"]
+
+# opponents: quality and front measured in the other games of the season, on plays without a blitz
+for nm, unit, meas, outs in [("off", "off_season", "epa", ["epa", "sack"]), ("front", "def_season", "pres", ["epa"])]:
+    nb_ = T5[~T5.bl & T5[meas].notna()]
+    tot_, cnt_ = nb_.groupby(unit)[meas].sum(), nb_.groupby(unit)[meas].count()
+    gs_, gc_ = nb_.groupby([unit, "game_id"])[meas].sum(), nb_.groupby([unit, "game_id"])[meas].count()
+    ug = pd.MultiIndex.from_frame(T5[[unit, "game_id"]])
+    val = (T5[unit].map(tot_).to_numpy() - gs_.reindex(ug).fillna(0).to_numpy()) / (T5[unit].map(cnt_).to_numpy() - gc_.reindex(ug).fillna(0).to_numpy())
+    g = T5.assign(mv=val)
+    g = g[g.mv.notna()]
+    one = g.groupby(["game_id", "defteam"]).mv.first()
+    g = g.assign(mv=(g.mv - one.mean()) / one.std())
+    g["bmv"] = g.bl_f * g.mv
+    for yv in outs:
+        b, se, p = fe_ols(g, yv, ["bl_f", "bmv", "mv", "ydstogo"], CELL2)
+        R[f"team.opp.{nm}.{yv}"], R[f"team.opp.{nm}.{yv}.p"] = (-b[1] if yv == "sack" else b[1]), p[1]
+
+
 # ------------------------------------------------------------------ 5. compare with the paper
 def e3(x):
     s = f"{x:+.3f}"
@@ -1284,7 +1401,7 @@ def e3(x):
 
 
 FMT = {"pct1": lambda x: f"{100 * x:.1f}%", "pct0": lambda x: f"{100 * x:.0f}%", "e3": e3, "f3": lambda x: f"{x:.3f}",
-       "f2": lambda x: f"{x:.2f}", "int": lambda x: f"{int(round(x)):,}", "pval": lambda x: "<0.001" if x < 0.001 else f"{x:.3f}",
+       "f2": lambda x: f"{x:.2f}", "f1": lambda x: f"{x:.1f}", "int": lambda x: f"{int(round(x)):,}", "pval": lambda x: "<0.001" if x < 0.001 else f"{x:.3f}",
        "pts1": lambda x: f"{100 * x:+.1f}" if round(100 * x, 1) else "0.0", "up1": lambda x: f"{100 * x:.1f}", "less3": lambda x: f"{-x:.3f}"}
 for k_ in ["edge", "ci_low", "ci_high"]:  # the abstract prints these edges without a sign, as "N fewer expected points"
     R[f"abs.one.{k_}"] = R[f"def.era.one.{k_}"]

@@ -30,6 +30,7 @@ FMT = {
     "e3": _e3,
     "f3": lambda x: f"{x:.3f}",
     "f2": lambda x: f"{x:.2f}",
+    "f1": lambda x: f"{x:.1f}",
     "int": lambda x: f"{int(round(x)):,}",
     "pval": lambda p: "<0.001" if p < 0.001 else f"{p:.3f}",
     "pts1": lambda x: f"{100 * x:+.1f}" if round(100 * x, 1) else "0.0",
@@ -197,6 +198,18 @@ lps = pd.read_csv(f"{LD}/propensity_weighting.csv").iloc[0]
 ljm = pd.read_csv(f"{LD}/joint_model.csv").set_index("look")
 lqb = pd.read_csv(f"{LD}/quarterback.csv").set_index(["model", "term"])
 
+# what a team can use (team_value.py)
+TV = f"{OUT}/team"
+tval = pd.read_csv(f"{TV}/rate_value.csv").iloc[0]
+trep = pd.read_csv(f"{TV}/repeatability.csv").set_index(["unit", "measure"])
+tsp = pd.read_csv(f"{TV}/true_spread.csv").set_index("unit")
+tsim = pd.read_csv(f"{TV}/simulated_pressure.csv").set_index(["outcome", "sample", "term", "versus"])
+tuse = pd.read_csv(f"{TV}/simulated_pressure_users.csv").iloc[0]
+tsit = pd.read_csv(f"{TV}/situation_rates.csv").set_index("situation")
+LV = pd.read_csv(f"{TV}/trade.csv").set_index("outcome")
+tdrv = pd.read_csv(f"{TV}/drive_points.csv").set_index(["situation", "outcome"])
+topp = pd.read_csv(f"{TV}/opponents.csv").set_index(["moderator", "outcome"])
+
 # the offense's side of the game (offense_response.py)
 OFD = f"{OUT}/offense"
 osit = pd.read_csv(f"{OFD}/run_flag_vs_pass_blitz_by_situation.csv").set_index("situation")
@@ -243,6 +256,7 @@ SRC = {
     "seth": "https://wsb.wharton.upenn.edu/wp-content/uploads/2023/12/Seth_2023_A.pdf",
     "sharp21": "https://www.sharpfootballanalysis.com/?p=44407",
     "defector": "https://defector.com/blitzing-is-more-common-because-formations-are-becoming-tighter",
+    "mq26": "https://www.matchquarters.com/p/early-down-run-pressures-simulated-blitz-thresholds-saints-buccaneers-patriots",
     "kl": "https://www.nber.org/papers/w15347",
     "clg": "https://www.aeaweb.org/articles?id=10.1257/00028280260344678",
     "bundrick": "https://atu.edu/business/jbao/spring2024/01%20Bundrick.pdf",
@@ -255,8 +269,8 @@ SRC = {
 
 H = []
 H.append("<h1>When to Send Pressure: The Game Theory of Blitzing in the NFL by Down, Distance, Personnel, Formation and Quarterback</h1>")
-H.append("<p><i>Working draft, December 25, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests, a decision matrix for the play caller and the data. "
-         "New in this draft: the headline, third-down, late-game and decision-matrix results use 2022-2026, where one provider charted every play, because the translated 2016-2021 counts failed a check (Section 1.5). Numbers come from the "
+H.append("<p><i>Working draft, December 25, 2026. This draft covers the abstract, definitions, theory, results by offensive look, one blitz definition across all eleven seasons, controls for the quarterback with propensity weighting, blitzes on run plays, the offense's side of the game, further equilibrium tests, a decision matrix for the play caller, what a team can use, a conclusion and the data. "
+         "New in this draft: Section 8 on what a team can use, the conclusion in Section 9 and an abstract that leads with both. Numbers come from the "
          f"{a('nfl blitz data tables', SHEET_URL)} and are checked in the {a('nfl blitz fact-check log', FACTLOG_URL)}; see the {a('nfl blitz research', NOTES_URL)} notes for full tables. "
          "Every number in this draft is listed, with how to recompute it, in the fact-check notebook described in the log.</i></p>")
 
@@ -266,19 +280,23 @@ H.append("<h2>Abstract</h2>")
 _ld, _one = deras.loc["ftn"], deras.loc["one"]
 _l10 = lsit.loc[("c", "3rd & 10+", "sack")]
 assert (lsit.xs("epa", level=2).p_value > 0.05).all() and lps.p_value > 0.05
+_sims = {y: tsim.loc[(y, "all", "sim", "four")] for y in ["pressure", "sack", "conv", "explosive", "success", "epa"]}
+_fives = {y: tsim.loc[(y, "all", "five", "four")] for y in _sims}
+assert _sims["conv"].p > 0.05 and _sims["explosive"].p > 0.05 and _fives["conv"].p < 0.05 and _fives["explosive"].p < 0.05 and tsim.loc[("pressure", "all", "sim", "five")].p > 0.05
+assert (trep.xs("gain_year", level=1).r < 0).all() and (trep.xs("rate_year", level=1).ci_low > 0).all()
 H.append(
     "<p>On every passing down, a defensive coordinator decides whether to blitz (send five or more pass rushers) without knowing the offense's call. "
-    "If both sides play optimally, blitzing and not blitzing should give up the same expected points. "
-    f"We test this on {V('def.era.ftn.n', _ld.dropbacks, 'int')} NFL dropbacks from 2022 through November 26, 2026, all charted by one provider (FTN), with 2016-2021 as support. "
-    f"Defenses blitzed on {pct('def.era.ftn.rate', _ld.blitz_rate)} of dropbacks. "
-    f"With controls for offense, defense, field position, score and quarter, blitzes gave up {V('abs.ftn.edge', _ld.edge, 'f3')} fewer expected points per dropback "
-    f"(95% CI {V('abs.ftn.ci_low', _ld.ci_low, 'f3')} to {V('abs.ftn.ci_high', _ld.ci_high, 'f3')}). "
-    f"The evidence is modest: propensity weighting on 2022-2025 gives {e3('lead.ps.edge', lps.edge)} (p = {V('lead.ps.p', lps.p_value, 'pval')}), and no down-and-distance situation is significant on its own. "
+    f"We study {V('def.era.ftn.n', _ld.dropbacks, 'int')} NFL dropbacks from 2022 through November 26, 2026, all charted by one provider (FTN), with 2016-2021 as support. "
+    "How often a defense blitzes turns out to be a small lever. "
+    f"With controls for offense, defense, field position, score and quarter, blitzes gave up {V('abs.ftn.edge', _ld.edge, 'f3')} fewer expected points per dropback than other rushes "
+    f"(95% CI {V('abs.ftn.ci_low', _ld.ci_low, 'f3')} to {V('abs.ftn.ci_high', _ld.ci_high, 'f3')}), so raising the blitz rate by 10 points would be worth about {V('team.value.game', tval.points_per_game, 'f2')} points a game. "
+    f"Nor do blitz results repeat. A defense's blitz rate carries over from one season to the next (correlation {V('team.rep.Defenses.rate_year', trep.loc[('Defenses', 'rate_year')].r, 'f2')}), but its gain from blitzing does not "
+    f"({V('team.rep.Defenses.gain_year', trep.loc[('Defenses', 'gain_year')].r, 'f2')}), and neither does a quarterback's drop against the blitz ({V('team.rep.Quarterbacks.gain_year', trep.loc[('Quarterbacks', 'gain_year')].r, 'f2')}). "
+    "Who rushes may matter more than how many. In 2022-2025, simulated pressures, four-man rushes that include a linebacker or defensive back, raised the pressure rate as much as five-man blitzes did, "
+    "without a clear rise in first downs or 20-yard plays, though that lead needs confirming. "
     f"On third and 10 or more, blitzes raised the sack rate by {V('lead.up.third_long.sack', _l10.blitz_effect, 'up1')} points without lowering conversions. "
-    f"In 2022-2025, simulated pressures, four-man rushes that include a linebacker or defensive back, gave up {V('rush_model.a.sim.fewer', rtx('a', 'sim').epa_vs_baseline, 'less3')} fewer expected points than standard four-man rushes, though that result does not survive a correction for many tests. "
-    "Blitz calls streak within games and are moderately predictable, but predictable blitzes paid no less. "
-    f"Adding 2016-2021 raises the edge to {V('abs.one.edge', _one.edge, 'f3')}, but the older rusher counts fail a check on the one season both providers charted, so that figure may be too high. "
-    "By expected points, defenses blitz slightly less than equilibrium predicts; because blitzes widen the spread of outcomes, part of that gap may reflect defenses weighing risk.</p>")
+    "By expected points, defenses blitz slightly less than equilibrium predicts, but no down-and-distance situation is significant on its own, and drives with a blitz did not end better for the defense. "
+    "The evidence supports choosing the rush and the moment with care, not blitzing more across the board.</p>")
 
 # ---------- 1. Definitions ----------
 SECTION[0] = "1. Definitions"
@@ -1011,7 +1029,7 @@ assert (_bh < 0.10).sum() == 0 and (_ho < 0.05).sum() == 0 and set(np.array(MC_F
 H.append(f"<p>The overall blitz edge (Section 3.7) is the paper's headline test, not a subgroup, and is not part of this family (p = {V('def.era.ftn.p', deras.loc['ftn'].p_value, 'pval')} on its own). "
          "No subgroup result passes either correction. The strongest are blitzes against RPO passes, simulated pressure against a standard four-man rush, blitzes against play action, and the poor return from blitzing empty backfields. "
          "They are best read as where the evidence points rather than as established effects. "
-         "The sack effects in 6.1, which follow mechanically from sending more rushers, are not included.</p>")
+         "The sack effects in 6.1, which follow mechanically from sending more rushers, are not included, and neither are the tests in Sections 5.6 and 8, which were run later and are labeled exploratory there.</p>")
 
 H.append("<h3>6.6 What the further tests add</h3><ul>"
          "<li>On third and long, a blitz brings more sacks but no fewer conversions, and its edge in expected points is positive but not established.</li>"
@@ -1031,6 +1049,7 @@ H.append("<p>The results so far answer whether blitzing paid on average and in b
          "Because many cells are thin, each cell's edge is pulled toward its situation's edge in proportion to its noise (empirical Bayes): "
          f"the spread of true cell edges around their situation is estimated at {V('dm.tau', np.sqrt(dmm.tau2.iloc[0]), 'f3')} EPA per dropback (DerSimonian-Laird). At zero, the data show no difference between quarterback types beyond noise, so every cell takes its situation's edge. "
          "The lean is blitz if the stabilized edge is above +0.02 EPA per dropback, don't blitz if below -0.02, and mix in between. "
+         "A blitz lean becomes a mix where drives with a blitz ended in touchdowns more often at the 5% level (Section 8.4). "
          "A lean is marked firm (*) only if the cell's own p-value passes a 10% Benjamini-Hochberg false discovery rate across the 35 cells. "
          "The threshold of 0.02, about the size of the overall edge, is a judgment call; the interactive version shows every cell's numbers so a reader can apply another.</p>")
 SHORTA = ["Pocket, quick release", "Pocket, holds the ball", "Mobile, quick release", "Mobile, extends plays", "Backup / low volume"]
@@ -1046,15 +1065,122 @@ for s_ in SITS[1:]:
 H.append(table(["Situation", "Lean and stabilized edge, every quarterback type"] + [f"{x}: own edge (SE)" for x in SHORTA], rows))
 _nf = int((dmm.certainty == "Firm").sum())
 _lean = dmm.lean.groupby(level=0).first()
-assert set(_lean[_lean == "Blitz"].index) == {"1st down", "2nd & 1-6", "3rd & 10+", "4th down"} and (_lean != "Don't blitz").all()
-H.append(f"<p>† marks a cell with fewer than 150 blitzes. {V('dm.firm', _nf, 'int')} of the 35 cells are firm. The stabilized edge leans blitz on first down, second and 1-6, third and 10 or more, and fourth down, and is a mix elsewhere; first down and second and 1-6 sit barely above the 0.02 line. "
+assert set(_lean[_lean == "Blitz"].index) == {"2nd & 1-6", "3rd & 10+", "4th down"} and (_lean != "Don't blitz").all() and set(dmm[dmm.drive_conflict].index.get_level_values(0)) == {"1st down"}
+H.append(f"<p>† marks a cell with fewer than 150 blitzes. {V('dm.firm', _nf, 'int')} of the 35 cells are firm. The matrix leans blitz on second and 1-6, third and 10 or more, and fourth down, and is a mix elsewhere; second and 1-6 sits barely above the 0.02 line. "
+         "First down does too, but it is a mix because of the drive check: drives with a first-down blitz ended in touchdowns more often (Section 8.4), so the two measures disagree. "
          "None of these situation edges is significant on its own (Section 3.7), and the fourth-down edge rests on few plays. "
          "Backups have the highest own edge in most rows, which is worth following up, but the differences between quarterback types are no larger than chance would produce. "
-         "The matrix therefore supports one general lean, that a little more blitzing would not hurt, and not a different call for each quarterback. "
+         "The matrix therefore gives no reason to make a different call for each type of quarterback. "
          "An earlier version built on all eleven seasons leaned blitz in most cells and marked three as firm; those leans relied on the 2016-2021 counts and are withdrawn.</p>")
 H.append(f"<p>The {a('interactive version', 'https://claude.ai/artifact/EH6sFDu15CphstfQco25jN')} uses the same 2022-2026 data and shows every cell's edge, confidence interval, sack, pressure, big-play and conversion rates. It also filters by the offense's formation (under center, shotgun or pistol, empty) and by score (offense trailing by 9+, within 8, leading by 9+). "
          "Each filtered cell is pulled toward the main matrix's stabilized cell, with the spread of true departures estimated once over all filtered cells. "
          f"That spread is {V('dm.tau_f', np.sqrt(dmf.tau2.iloc[0]), 'f3')}: no formation or score filter moves cells by more than noise would, so the filtered views show each look's own numbers while the leans stay with the main matrix.</p>")
+
+SECTION[0] = "8. What a team can use"
+H.append("<h2>8. What a team can use</h2>")
+H.append("<p>This section turns the results into questions a staff or front office faces: how much the blitz rate is worth, whether to trust blitz splits, whom to send, and which opponents to blitz. "
+         "It uses FTN's 2022-2026 calls. These analyses were chosen after the main results were known, so they are exploratory: read them as leads, not established effects.</p>")
+
+H.append("<h3>8.1 Blitz rate is a small lever</h3>")
+H.append(f"<p>A defense faces {V('team.value.dropbacks', tval.dropbacks_per_game, 'f1')} dropbacks a game, so raising its blitz rate by 10 points means {V('team.value.more', tval.more_blitzes, 'f1')} more blitzes. "
+         f"At the headline edge that is worth {V('team.value.game', tval.points_per_game, 'f2')} expected points a game (95% CI {V('team.value.ci_low', tval.ci_low, 'f2')} to {V('team.value.ci_high', tval.ci_high, 'f2')}), "
+         f"or {V('team.value.season', tval.points_17_games, 'f1')} points over 17 games. The figure is generous, because it assumes offenses would not adjust. A defense that wants to change its results will not do it with the blitz rate alone.</p>")
+
+H.append("<h3>8.2 Blitz splits do not repeat</h3>")
+H.append("<p>Game plans and broadcasts lean on splits: how a defense does when it blitzes, how a quarterback does against the blitz. A split is useful only if it carries over to the next game. "
+         "The table adjusts EPA for the offense, the defense and the situation, takes each unit's gain from blitzing, and asks whether it repeats from one season to the next and between the odd and even weeks of the same season "
+         "(at least 60 blitzes a season, or 30 in each half). Blitz rates are shown for comparison (at least 200 dropbacks).</p>")
+rows = []
+for u_ in ["Defenses", "Offenses", "Quarterbacks"]:
+    cells_ = [u_]
+    for m_ in ["rate_year", "gain_year", "gain_half"]:
+        x, k = trep.loc[(u_, m_)], f"team.rep.{u_}.{m_}"
+        cells_.append(f"{V(k, x.r, 'f2')} ({V(k + '.ci_low', x.ci_low, 'f2')} to {V(k + '.ci_high', x.ci_high, 'f2')}; {V(k + '.n', x.n, 'int')})")
+    rows.append(cells_)
+H.append(table(["Correlation (95% CI; pairs)", "Blitz rate, season to season", "Gain from blitzing, season to season", "Gain from blitzing, odd vs even weeks"], rows))
+assert (tsp.q_p > 0.5).all() and (tsp.sd_true_low == 0).all()
+_qb, _df = tsp.loc["Quarterbacks"], tsp.loc["Defenses"]
+H.append(f"<p>How often a unit blitzes, or is blitzed, is a habit. How much it gains is not a trait these data can detect. One season's gains spread out no more than chance alone would spread them "
+         f"(test for real differences: p = {V('team.spread.Defenses.p', _df.q_p, 'pval')} for defenses, {V('team.spread.Quarterbacks.p', _qb.q_p, 'pval')} for quarterbacks). "
+         f"Small real differences could still be hidden: the data allow a standard deviation of up to {f3('team.spread.Defenses.high', _df.sd_true_high)} EPA per dropback between defenses and {f3('team.spread.Quarterbacks.high', _qb.sd_true_high)} between quarterbacks. "
+         f"Even at that upper limit, no more than {pct('team.spread.Quarterbacks.share', _qb.max_signal_share, 0)} of the variation in quarterbacks' one-season splits would be real. "
+         "The season-to-season correlation for quarterbacks is negative and its interval excludes zero; there is no football reason for a split to reverse, so we read it as chance.</p>")
+_bb, _bo = trep.loc[("Quarterbacks", "blitz_from_blitz")], trep.loc[("Quarterbacks", "blitz_from_other")]
+assert _bo.r > _bb.r
+H.append(f"<p>For scouting a quarterback, overall play is the better guide. In the same quarterback-seasons, EPA against the blitz in one half of the weeks correlated {V('team.qb.other', _bo.r, 'f2')} with EPA on all other dropbacks in the other half, "
+         f"and only {V('team.qb.blitz', _bb.r, 'f2')} with EPA against the blitz. Quarterbacks who play well against the blitz are mostly quarterbacks who play well.</p>")
+
+H.append("<h3>8.3 Whom to send: simulated pressure and the five-man blitz</h3>")
+H.append("<p>Section 3.4 compared rush types on expected points. This table uses the same model and the same 2022-2025 dropbacks for the outcomes a coach watches. Each entry is the change against a standard four-man rush (p).</p>")
+rows = []
+for y, lab in [("pressure", "Pressure rate, points"), ("sack", "Sack rate, points"), ("conv", "First down or touchdown, points"), ("explosive", "Plays of 20+ yards, points"), ("success", "Success rate, points"), ("epa", "EPA per dropback")]:
+    cells_ = [lab]
+    for t_ in ["sim", "five"]:
+        x = tsim.loc[(y, "all", t_, "four")]
+        k = f"rush_model.a.{t_}" if y == "epa" else f"team.sim.{t_}.{y}"
+        cells_.append(f"{e3(k + '.epa', x.effect) if y == 'epa' else V(k, x.effect, 'pts1')} ({V(k + '.p', x.p, 'pval')})")
+    x = tsim.loc[(y, "all", "sim", "five")]
+    cells_.append(f"{V(f'team.simfive.{y}', x.effect, 'e3' if y == 'epa' else 'pts1')} ({V(f'team.simfive.{y}.p', x.p, 'pval')})")
+    rows.append(cells_)
+H.append(table(["Outcome", "Simulated pressure vs standard four", "Five-man blitz vs standard four", "Simulated pressure vs five-man blitz"], rows))
+_nt = tsim.loc[("epa", "without top five", "sim", "four")]
+_np = tsim.loc[("pressure", "without top five", "sim", "four")]
+_y23 = tsim.loc[("epa", "2023", "sim", "four")]
+H.append("<p>Both pressures got to the quarterback about equally often. The five-man blitz paid for it with more first downs and more big plays; the simulated pressure showed no clear rise in either, which is what keeping seven in coverage is meant to do. "
+         "For a coordinator who wants pressure without giving up a coverage defender, this is the most useful lead in the paper.</p>")
+H.append(f"<p>Four cautions keep it a lead. First, five defenses ({html.escape(tuse.top_five)}) ran {pct('team.sim.top5_share', tuse.top_five_share, 0)} of the {V('team.sim.plays', tuse.plays, 'int')} simulated pressures. Without them the pressure gain holds "
+         f"({V('team.sim.no5.pressure', _np.effect, 'pts1')} points), but the EPA gain falls to {e3('team.sim.no5.epa', _nt.effect)} and is not significant (p = {V('team.sim.no5.epa.p', _nt.p, 'pval')}). "
+         f"Second, the EPA gain was near zero in 2023 ({e3('team.sim.2023.epa', _y23.effect)}). Third, how many simulated pressures there are depends on who charts them: FTN marks {pct('team.sim.share', tuse.share)} of dropbacks, while {a('MatchQuarters', SRC['mq26'])} reports 14% to 20% of early-down plays for 2021-2025, so a film check is needed. "
+         "Fourth, FTN's 2026 file does not mark which players blitzed on four-man rushes, so this season cannot test it.</p>")
+
+H.append("<h3>8.4 Points on the drive</h3>")
+H.append("<p>EPA scores one play. A coach is judged on how drives end. The table asks whether drives on which the defense blitzed ended differently, from the same situation and the same yard line: did the drive end in a touchdown, "
+         "and how many net points did it produce (touchdown 7, field goal 3, minus defensive touchdowns and safeties)?</p>")
+rows = []
+for s_ in ["All"] + SITS[1:]:
+    td_, nt_ = tdrv.loc[(s_, "td")], tdrv.loc[(s_, "net")]
+    rows.append([("All dropbacks" if s_ == "All" else s_), f"{V(f'team.drive.{s_}.td', td_.effect, 'pts1')} ({V(f'team.drive.{s_}.td.p', td_.p, 'pval')})", f"{e3(f'team.drive.{s_}.net', nt_.effect)} ({V(f'team.drive.{s_}.net.p', nt_.p, 'pval')})"])
+H.append(table(["Situation", "Drive ends in a touchdown, points (p)", "Net points on the drive (p)"], rows))
+_a, _f, _s2 = tdrv.loc[("All", "td")], tdrv.loc[("1st down", "td")], tdrv.loc[("2nd & 1-6", "td")]
+assert _a.effect > 0 and _a.p < 0.05 and _f.effect > 0 and _f.p < 0.05 and _s2.p > 0.05 and tdrv.loc[("All", "net")].p > 0.05
+H.append(f"<p>The drive results do not back up the small EPA edge. After a blitz, drives ended in touchdowns {V('team.drive.up.all', _a.effect, 'up1')} points more often overall (p = {V('team.drive.All.td.p', _a.p, 'pval')}) and "
+         f"{V('team.drive.up.first', _f.effect, 'up1')} points more often on first down (p = {V('team.drive.1st down.td.p', _f.p, 'pval')}); second and 1-6 points the same way (p = {V('team.drive.2nd & 1-6.td.p', _s2.p, 'pval')}). Net points lean the same way but are not significant. "
+         "One reading is that blitzes trade sacks for first downs and big plays (Section 6.1), and first downs keep drives alive in ways one play's expected points only partly capture. "
+         "Another is that defenses blitz on drives that are already going badly in ways the controls miss. These data cannot separate the two. "
+         "Until they can, the first-down blitz should not be recommended, and the overall edge should be read with that doubt attached.</p>")
+
+H.append("<h3>8.5 Which opponents to blitz</h3>")
+_oq, _os, _fr = topp.loc[("off_quality", "epa")], topp.loc[("off_quality", "sack")], topp.loc[("own_front", "epa")]
+assert _oq.effect_per_sd > 0 and _os.effect_per_sd < 0 and _os.p < 0.001 and _fr.p > 0.05
+H.append(f"<p><b>Better offenses gave less to the blitz.</b> Measuring each offense by its EPA against ordinary rushes in its other games (2022-2025), the blitz edge fell by {f3('team.opp.off.epa', _oq.effect_per_sd)} EPA for each standard deviation of offense quality (p = {V('team.opp.off.epa.p', _oq.p, 'pval')}), "
+         f"and the sack gain fell by {V('team.opp.off.sack', -_os.effect_per_sd, 'up1')} points (p {V('team.opp.off.sack.p', _os.p, 'pval')}). The sack result is the firmer one. "
+         f"<b>A weak four-man rush was not a reason to blitz.</b> Defenses that got less pressure from ordinary rushes in their other games did not gain more by blitzing (p = {V('team.opp.front.epa.p', _fr.p, 'pval')}).</p>")
+
+SECTION[0] = "9. Conclusion"
+H.append("<h2>9. Conclusion: what this means for a defense</h2>")
+_all = {y: LV.loc[y] for y in ["sack", "explosive", "conv"]}
+H.append(f"<p>NFL defenses blitz at close to the rate game theory predicts. By expected points they blitz slightly too little, but the gap is small, it is only just significant, and the way drives end does not confirm it. "
+         "The blitz rate is not where a defense will find points.</p>")
+H.append(f"<p>A blitz is a trade, not a free gain. It raised the sack rate by {V('team.trade.sack', _all['sack'].effect, 'up1')} points, plays of 20 or more yards by {V('team.trade.explosive', _all['explosive'].effect, 'up1')} and first downs or touchdowns by {V('team.trade.conv', _all['conv'].effect, 'up1')}. "
+         f"On third and 10 or more it raised sacks by {V('lead.up.third_long.sack', _l10.blitz_effect, 'up1')} points without changing how often the offense converted. The time to blitz is when a sack is worth more than the risk of a first down or a big play.</p>")
+H.append("<p>Four points for a staff:</p><ul>"
+         "<li><b>Do not build a plan on blitz splits.</b> Neither a defense's gain from blitzing nor a quarterback's drop against it carried over. How well a quarterback plays overall says more about how the blitz will go.</li>"
+         "<li><b>Look at who rushes before adding a rusher.</b> Simulated pressures matched the five-man blitz's pressure rate without a clear cost in first downs or big plays. This is a lead to test on film and in a club's own data.</li>"
+         "<li><b>Predictability was not punished.</b> Defenses blitz in streaks and a simple model partly anticipates the call, yet expected blitzes paid no less than surprising ones.</li>"
+         "<li><b>Be careful near the goal line.</b> Inside the 10 against heavy personnel, blitzes were costly when the offense passed, so the call there is a bet on the run (Section 5.6).</li></ul>")
+rows = []
+for s_ in SITS[1:]:
+    x, sk_, cv_ = (lsit.loc[("c", s_, y)] for y in ["epa", "sack", "conv"])
+    k = f"lead.sit.c.{s_}"
+    rows.append([s_, pct(f"team.sit.{s_}.rate", tsit.loc[s_].blitz_rate), f"{e3(k + '.edge', -x.blitz_effect)} ({ci(k, -x.blitz_effect - 1.96 * x.se, -x.blitz_effect + 1.96 * x.se)})",
+                 V(k + ".sack", sk_.blitz_effect, "pts1"), V(k + ".conv", cv_.blitz_effect, "pts1"), V(f"team.drive.{s_}.td", tdrv.loc[(s_, "td")].effect, "pts1"), _lean[s_]])
+H.append("<p>The table puts each situation's evidence in one place. A positive edge favors the blitz. The other columns show the change with a blitz, in percentage points.</p>")
+H.append(table(["Situation", "Blitz rate now", "Edge per dropback, EPA (95% CI)", "Sacks", "First downs or touchdowns", "Drive ends in a touchdown", "Call sheet lean"], rows))
+assert all(lsit.loc[("c", s_, "epa")].p_value > 0.05 for s_ in SITS[1:])
+H.append("<p>No situation's edge is statistically significant, so no lean is a rule. Third and 10 or more has the best case, because its gain in sacks is well established. The fourth-down lean rests on few plays, and second and 1-6 sits at the threshold.</p>")
+H.append("<p>These are league averages from public charting. They do not see disguise, coverage rotation, protection calls or who won each matchup. A club has that information, and the most useful next step is to run the same tests on it: "
+         "does your own gain from blitzing repeat, and do your simulated pressures hold their coverage? "
+         f"Three tests on the games played after November 26, 2026 were fixed before anyone looked at them ({a('criteria', 'https://github.com/devsidhu21/NFL-blitz-analysis/blob/main/docs/fresh_games_test.md')}) and will be reported whatever they show.</p>")
 
 SECTION[0] = "Appendix A. Data"
 H.append("<h2>Appendix A. Data and sample construction</h2>")
@@ -1078,7 +1204,7 @@ for yr, g in d.groupby("season"):
 H.append(table(["Season", "Rusher counts from", "Games", "Regular-season dropbacks", "Playoff dropbacks", "All dropbacks"], rows))
 H.append("<p><b>Fields and where each is available.</b> Blitz (5+ rushers), the one-definition blitz probability, formation (quarterback alignment and empty backfield), EPA and win probability: all seasons. "
          "Pressure and offensive personnel: 2016-2025, from participation data, which had not been released for 2026 at the snapshot. "
-         "Simulated pressure (a four-man rush including a linebacker or defensive back), play action, screens and RPOs: 2022-2026, from FTN. Man or zone coverage: 2023-2025 (Section 5.5).</p>")
+         "Simulated pressure (a four-man rush including a linebacker or defensive back), 2022-2025, and play action, screens and RPOs: 2022-2026, all from FTN. Man or zone coverage: 2023-2025 (Section 5.5).</p>")
 H.append("<p><b>Models.</b> Unless a section says otherwise, blitz effects are linear models of the outcome on the blitz call (or the one-definition probability) and yards to go, "
          "with fixed effects for the offense-season, the defense-season and a situation cell (down-and-distance group by field position, score margin and quarter), or for the offense's game and the cell, "
          "and standard errors clustered by game. Each printed number is recomputed from the raw nflverse files by an independently written script and listed in the fact-check log.</p>")
@@ -1093,7 +1219,7 @@ for lab, key in [("Opta Analyst, Matt Becker (Nov 11, 2026)", "opta"), ("FTN, 20
                  ("Bleacher Report, Matt Bowen, NFL 101: Breaking Down the Basics of the Zone Blitz (June 2014)", "bowen14"),
                  ("The Scouting Academy, ITP Glossary: Cover 0 (Dan Hatman, Sep 23, 2015)", "cover0"), ("Seth (2023), expected sack model", "seth"),
                  ("Sharp Football Analysis, Dan Pizzuta (Oct 22, 2021)", "sharp21"),
-                 ("Kovash and Levitt (2009), NBER WP 15347", "kl"), ("Chiappori, Levitt and Groseclose (2002), AER", "clg"), ("Bundrick (2024), Mixed Strategy and The Money Down", "bundrick"),
+                 ("MatchQuarters, Cody Alexander, on early-down simulated pressures (June 22, 2026)", "mq26"), ("Kovash and Levitt (2009), NBER WP 15347", "kl"), ("Chiappori, Levitt and Groseclose (2002), AER", "clg"), ("Bundrick (2024), Mixed Strategy and The Money Down", "bundrick"),
                  ("nflreadr: participation data sources and license", "nflreadr_part"), ("nflreadr: FTN charting license", "nflreadr_ftn"),
                  ("nflreadr: Next Gen Stats data dictionary", "ngs_dict"), ("nflverse: Next Gen Stats data release", "ngs_data"),
                  ("ESPN, Four ways Tua Tagovailoa can improve in 2024 (2.36-second time to throw)", "espn_tua")]:

@@ -8,8 +8,10 @@ Author: Devin Sidhu. Status: working paper draft, December 2026.
 
 ## Main findings
 
-Figures cover the regular season and playoffs. The first three findings and Section 7's matrix use 2022 through November 26, 2026; the others pool 2016 onward unless noted, and may be somewhat too favorable to the blitz for the reason in the third finding. "Blitz edge" means EPA allowed without a blitz minus EPA allowed with one, so a positive edge favors blitzing.
+Figures cover the regular season and playoffs. The first five findings and Section 7's matrix use 2022 through November 26, 2026; the others pool 2016 onward unless noted, and may be somewhat too favorable to the blitz for the reason in the fifth finding. "Blitz edge" means EPA allowed without a blitz minus EPA allowed with one, so a positive edge favors blitzing.
 
+- **The blitz rate is a small lever.** At the headline edge, 10 more points of blitz rate are worth about 0.08 points a game. A defense's blitz rate carries over from season to season (correlation 0.56), but its gain from blitzing does not (−0.13), and neither does a quarterback's drop against the blitz (−0.24). Exploratory; paper Section 8.
+- **Drive results do not back up the edge.** Drives with a blitz ended in touchdowns 0.9 points more often (p = 0.017), so the call sheet treats first down as a mix.
 - **Judged by expected points, defenses blitz a little less than equilibrium play would suggest, but the evidence is modest.** On the 96,610 dropbacks of 2022–2026, all charted by FTN, defenses blitzed 25.6% of the time, and with controls for offense, defense, field position, score and quarter, blitzes gave up 0.021 fewer expected points per dropback (95% CI 0.001 to 0.041). Propensity weighting on 2022–2025 gives +0.018 (p = 0.118).
 - **No single situation is established.** On 2022–2026 no down-and-distance group is significant on its own. On third and 10 or more, blitzes raise the sack rate by 4.5 points without lowering conversions.
 - **The 2016–2021 counts are support, not the headline.** Adding them raises the edge to +0.031, but on the 2022 plays both providers charted, the older counts overstate what a blitz does (sack effect +6.4 vs +1.6 points), because they partly record the play's result.
@@ -38,11 +40,12 @@ Figures cover the regular season and playoffs. The first three findings and Sect
 | `scripts/personnel_runs.py` | Blitz edge by offensive personnel with run plays counted (paper Section 5.6): passes 2022–2025, runs 2017–2019, the two combined with a break-even, and passes inside the 10-yard line. Needs `out/bdb2020/run_outcomes_joined.csv` from the run-play scripts. |
 | `scripts/equilibrium_tests.py` | Propensity weighting (paper 4.7) and the further equilibrium tests of Section 6: third down with conversions, sacks and big plays beside EPA; serial correlation and predictability of blitz calls; an out-of-sample check (cells picked on 2016-2023, checked on 2024-2026); win probability late in close games. |
 | `scripts/lead_sample.py` | The headline sample, 2022–2026 on FTN's own counts: the 2022 check of the translated counts against FTN's call, plus situations, third down, win probability, propensity weighting, the look model and the quarterback models. |
+| `scripts/team_value.py` | What a team can use (Section 8): the value of a higher blitz rate, whether blitz splits repeat, simulated pressure against the five-man blitz, how drives end after a blitz, and which opponents to blitz. Run it before `decision_matrix.py`, which uses its drive check. |
 | `scripts/decision_matrix.py` | The Section 7 decision matrix on 2022–2026: blitz edge by situation and quarterback archetype, for every formation and score filter, with empirical-Bayes shrinkage, a blitz / mix / don't-blitz lean and a false-discovery-rate check. Writes the data for the interactive call sheet. |
 | `scripts/tendency_design.py` | An instrument based on blitz tendency, kept for the record. It fails its own validation and is not used in the paper. |
 | **Checks** | |
 | `scripts/verify_independent.py` | Recomputes the research-notes tables from the raw files with separate code (217 checks). |
-| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,350 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
+| `scripts/factcheck_paper.py` | Recomputes every number printed in the paper from the raw data, with its own fixed-effects and clustered-standard-error routines (1,507 checks). The run-play numbers also need the Big Data Bowl 2020 `train.csv` (set `BDB2020_TRAIN`). |
 | `scripts/film_sample_2022.py` | Draws the blind film check of 2022 pass plays: 12 random games, every dropback where Next Gen Stats and FTN disagree on blitz or no blitz, plus plays where they agree as controls. `--score` compares a filled-in workbook with both providers. |
 | `scripts/fresh_games_test.py` | The one-time test on 2026 games after November 26, with criteria fixed in advance in `docs/fresh_games_test.md`. Refuses to run before Week 18 is over and charted; `--rehearse` runs the same code on Weeks 12-18 of 2025. |
 | `scripts/make_notebook.py` | Packages the fact-checker as a self-contained notebook. |
@@ -80,6 +83,7 @@ python scripts/offense_response.py          # out/offense/*.csv
 python scripts/personnel_runs.py            # out/personnel/*.csv (Section 5.6, personnel with runs counted)
 python scripts/equilibrium_tests.py         # out/eq/*.csv (propensity weighting, Section 6 tests)
 python scripts/lead_sample.py               # out/lead/*.csv (2022-2026 headline sample)
+python scripts/team_value.py                # out/team/*.csv (Section 8, what a team can use)
 python scripts/decision_matrix.py           # out/decision/*.csv, matrix.json (Section 7 decision matrix)
 
 python scripts/make_paper_html.py           # out/paper_draft.html, out/paper_claims.csv
@@ -112,7 +116,7 @@ nflverse rebuilds play-by-play when its EPA model changes. After such a rebuild,
 
 ## Fact-checking
 
-Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 25, 2026) matched all 1,350 numbers and labels (1,298 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (25.6% blitz rate, +0.021 edge, 2022–2026) would be the strongest check.
+Every number the paper prints is registered with its unrounded value in `out/paper_claims.csv`. `scripts/factcheck_paper.py` rebuilds the data from the raw nflverse files with separately written code and recomputes each number. The last run (December 25, 2026) matched all 1,507 numbers and labels (1,455 numbers, 52 quarterback labels) at printed precision. `scripts/verify_independent.py` does the same for the research-notes tables (217 of 217). The fact-check code is independent of the analysis code but not of its author's reading of the data. An outside rebuild of the two headline numbers (25.6% blitz rate, +0.021 edge, 2022–2026) would be the strongest check.
 
 ## Main limitations
 

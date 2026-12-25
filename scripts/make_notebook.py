@@ -28,7 +28,7 @@ This notebook re-derives **every number printed in the paper draft** from the ra
 **What it does**
 1. Downloads the raw files (nflverse play-by-play, FTN charting, participation, Next Gen Stats passing) from the nflverse GitHub releases.
 2. Rebuilds the dropback data set with code written separately from the analysis scripts (it shares no code with them).
-3. Recomputes each of the 831 numbers in the paper plus the 50 quarterback-season labels named in Section 4.2, formats each the way the paper prints it, and marks it **PASS** if the text matches exactly.
+3. Recomputes every number in the paper plus the 52 quarterback-season labels named in Section 4.2, formats each the way the paper prints it, and marks it **PASS** if the text matches exactly.
 4. Compares a few figures with what other people have published (FTN team blitz rates, ESPN's Next Gen Stats time to throw).
 
 **How to read the result**

@@ -69,7 +69,7 @@ p.note{font-size:15px;color:var(--mute);max-width:75ch}
 <body>
 <header class="band"><div class="wrap">
 <h1>Blitz call sheet</h1>
-<p id="lede">Since 2022 the numbers lean slightly toward blitzing on first down, second and short, third and 10 or more, and fourth down, and toward mixing elsewhere. They do not differ reliably by quarterback type, and no single call is firm.</p>
+<p id="lede">Since 2022 the numbers lean slightly toward blitzing on second and short, third and 10 or more, and fourth down, and toward mixing elsewhere, first down included. They do not differ reliably by quarterback type, and no single call is firm.</p>
 </div></header>
 
 <main class="band"><div class="wrap">
@@ -93,7 +93,7 @@ p.note{font-size:15px;color:var(--mute);max-width:75ch}
 <h2>How to read it</h2>
 <p>Each cell is the <b>blitz edge</b>: expected points (EPA) the offense gained per dropback against no blitz minus against a blitz, so positive favors blitzing. It comes from 96,610 dropbacks (2022 through November 26, 2026), all charted by FTN (5+ rushers), comparing plays with the same offense-season, defense-season, field position, score and quarter.</p>
 <ul>
-<li><b>Lean</b> uses the stabilized edge: blitz above +0.02 EPA per dropback, don't blitz below −0.02, mix in between.</li>
+<li><b>Lean</b> uses the stabilized edge: blitz above +0.02 EPA per dropback, don't blitz below −0.02, mix in between. First down is a <b>mix</b> even though its edge is just above the line, because drives with a first-down blitz ended in touchdowns more often. The two measures disagree, so neither call is favored.</li>
 <li><b>Stabilized</b> means a thin cell is pulled toward its down-and-distance row by how noisy it is. Filtered views are pulled toward the main matrix the same way.</li>
 <li><b>Firm</b> cells pass a 10% false-discovery-rate correction across the 35 cells; dashed cells are suggestive. <b>No cell is firm right now</b>, so read the leans as a starting point, not a rule. Hatched cells have fewer than 150 blitzes.</li>
 <li>Sack, pressure, big-play and conversion rates use the same plays; pressure covers 2022-2025.</li>
@@ -140,6 +140,7 @@ function detail(r){
  <dt>This cell's own edge</dt><dd>${sg(r.edge)} (95% CI ${sg(lo)} to ${sg(hi)})</dd>
  <dt>Pulled toward</dt><dd>${sg(r.target)} (weight on own data ${(100*r.weight).toFixed(0)}%)</dd>
  <dt>Certainty</dt><dd>${CERT[r.cert]} (q = ${r.q_value.toFixed(3)})</dd>
+ ${(D.drive_conflict||[]).includes(r.s)?"<dt>Drive check</dt><dd>Mix: these drives ended in touchdowns more often after a blitz</dd>":""}
  <dt>Dropbacks</dt><dd>${Math.round(r.dropbacks).toLocaleString()}, blitz rate ${pc(r.blitz_rate)}</dd></dl>
  <div class="bars">${bar("Sack rate",r.sack_blitz,r.sack_no_blitz)}${bar("Pressure rate",r.pressure_blitz,r.pressure_no_blitz)}${bar("Big play (20+ yards)",r.explosive_blitz,r.explosive_no_blitz)}${bar("First down or TD",r.conv_blitz,r.conv_no_blitz)}</div>`;
 }
