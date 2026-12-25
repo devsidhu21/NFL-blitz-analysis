@@ -203,6 +203,15 @@ osit = pd.read_csv(f"{OFD}/run_flag_vs_pass_blitz_by_situation.csv").set_index("
 oval = pd.read_csv(f"{OFD}/run_flag_validity.csv")
 ores = pd.read_csv(f"{OFD}/run_flag_by_result.csv").set_index("result")
 ogame = pd.read_csv(f"{OFD}/game_matrix_2017_2019.csv").set_index("situation")
+PRD = f"{OUT}/personnel"
+prgame = pd.read_csv(f"{PRD}/all_plays_by_class.csv").set_index("cls")
+prhs = pd.read_csv(f"{PRD}/all_plays_heavy_vs_spread.csv").iloc[0]
+prpass = pd.read_csv(f"{PRD}/pass_edge_by_class.csv").set_index("cls")
+prdown = pd.read_csv(f"{PRD}/pass_edge_by_class_and_down.csv").set_index(["down_grp", "cls"])
+prout = pd.read_csv(f"{PRD}/pass_outcomes_by_class.csv").set_index(["outcome", "cls"])
+prnear = pd.read_csv(f"{PRD}/inside_10_by_class.csv").set_index(["era", "outcome", "cls"])
+prnear_all = pd.read_csv(f"{PRD}/inside_10_all_plays.csv").set_index("cls")
+prrun = pd.read_csv(f"{PRD}/run_flag_edge_by_class.csv").set_index("cls")
 odes = pd.read_csv(f"{OFD}/pass_designs_2022_2026.csv").set_index("design")
 oant = pd.read_csv(f"{OFD}/anticipation_2022_2026.csv")
 oant["key"] = ["pass", "rpo", "screen", "pa", "def_screen", "def_pa"]
@@ -304,7 +313,7 @@ H.append(f"<p>A simulated pressure brings a non-traditional rusher in exchange f
          f"Cover 0 is man coverage with no deep defender, usually behind a rush of six or more ({a('The Scouting Academy', SRC['cover0'])}). "
          "Rush types that depend on who rushes (simulated pressure) can only be identified in FTN's 2022-2025 charting.</p>")
 H.append("<h3>1.3 Offensive, defensive and quarterback looks</h3><ul>"
-         "<li><b>Offensive personnel class</b>, by wide receivers on the field: spread (3 or more WR), balanced (2 WR, as in 12 or 21 personnel), heavy (0-1 WR, as in 13 or 22). Fullbacks count as backs.</li>"
+         "<li><b>Offensive personnel class</b>, by wide receivers on the field: spread (3 or more WR), balanced (2 WR, as in 12 or 21 personnel), heavy (0-1 WR, as in 13 or 22). Fullbacks count as backs. Receivers are counted from the players listed on the field, so a sixth offensive lineman does not count as a receiver.</li>"
          "<li><b>Formation</b>: shotgun or pistol; under center; empty backfield (no back next to or behind the quarterback).</li>"
          "<li><b>Play design</b>: play action, screens and run-pass options (RPOs), charted by FTN from 2022.</li>"
          "<li><b>Defensive package</b>, by defensive backs on the field: base (4 or fewer), nickel (5), dime or more (6+).</li>"
@@ -366,7 +375,7 @@ H.append("<p><b>Rule 2: a pre-reaction model.</b> Reaction time is roughly 0.2 s
          "On pass plays, where rushers are labeled, a model learns to predict from those features whether each defender rushed. Applied to a run, it gives each defender's probability of having been sent, "
          "and the probability of a blitz is the chance that five or more were sent: <i>P(blitz) = P(sum of rushers is 5 or more)</i>, computed from the individual probabilities (a Poisson-binomial sum). "
          "That probability enters the regressions in place of a yes/no call, as in Section 1.5. Rule 2 matches the paper's definition and avoids Rule 1's outcome problem, but it needs full tracking with frames before the snap. "
-         "The code is written and tested on synthetic data; the Big Data Bowl 2025 release it was built for, like the 2024 release, has been withdrawn, so Rule 2 has no data yet. Section 5.6 lists how both rules will be validated.</p>")
+         "The code is written and tested on synthetic data; the Big Data Bowl 2025 release it was built for, like the 2024 release, has been withdrawn, so Rule 2 has no data yet. Section 5.7 lists how both rules will be validated.</p>")
 
 # ---------- 2. Theory ----------
 SECTION[0] = "2. Theory"
@@ -813,7 +822,59 @@ H.append(f"<p>The blitz edge is about the same behind man ({e3('off.cov.Man.edge
          f"Defenses blitz far more often behind man coverage ({pct('off.cov.Man.blitz_rate', ocov.loc['Man'].blitz_rate)} of man snaps vs {pct('off.cov.Zone.blitz_rate', ocov.loc['Zone'].blitz_rate)} of zone snaps). "
          "So coverage describes how a blitz is built more than whether it pays, and adding it as a third dimension of the game would split the samples without changing the conclusion. "
          "The data tables split each pass design by these four calls; for screens and RPO passes the cells hold under 1,000 plays each, too few to separate.</p>")
-H.append("<h3>5.6 Limits and next steps</h3><ul>"
+H.append("<h3>5.6 Blitzing by offensive personnel, runs included</h3>")
+CLS = ["Spread (3+ WR)", "Balanced (2 WR)", "Heavy (0-1 WR)"]
+SP_, HV_ = CLS[0], CLS[2]
+H.append("<p>Section 3.2 found no gain from blitzing heavy personnel on passes. But offenses in heavy personnel mostly run, and the defense calls the blitz before it knows which is coming, so the pass result alone cannot say whether to blitz. "
+         "This section puts the two together. Passes are 2022-2025 dropbacks with FTN's count (2026 personnel is not published yet). Runs are 2017-2019 with Rule 1's flag, so the run and all-plays edges are upper bounds, as in 5.2, and they assume blitzes did as well against runs in 2022-2025 as in 2017-2019. "
+         "Each edge comes from a model with offense-season, defense-season, situation-cell and personnel-by-down effects and yards to go, standard errors clustered by game; the pass share is from 2022-2025, without quarterback sneaks.</p>")
+rows = []
+for c_ in CLS:
+    x, k = prgame.loc[c_], f"pers.game.{c_}"
+    rows.append([c_, V(f"{k}.dropbacks", x.dropbacks, "int"), pct(f"{k}.blitz_rate", x.blitz_rate), pct(f"{k}.pass_share", x.pass_share),
+                 f"{e3(f'{k}.edge_pass', x.edge_pass)} ({V(f'{k}.p_pass', x.p_pass, 'pval')})", V(f"{k}.runs", x.runs, "int"),
+                 f"{e3(f'{k}.edge_run', x.edge_run)} ({V(f'{k}.p_run', x.p_run, 'pval')})", f"{e3(f'{k}.edge_all', x.edge_all)} ({V(f'{k}.p_all', x.p_all, 'pval')})",
+                 e3(f"{k}.break_even", x.break_even_run)])
+H.append(table(["Personnel", "Dropbacks, 2022-25", "Blitz rate on dropbacks", "Pass share", "Blitz edge on passes (p)", "Runs, 2017-19", "Blitz edge on runs, upper bound (p)",
+                "All plays, upper bound (p)", "Break-even edge on runs"], rows))
+_hp, _hs = prpass.loc[HV_], prout.loc[("success", HV_)]
+H.append(f"<p><b>On passes, blitzing looks worse against heavy personnel than against spread.</b> The edge is {V('pers.diff.epa', _hp.vs_spread, 'less3')} lower (p = {V('pers.diff.epa.p', _hp.vs_spread_p, 'pval')}) in EPA and "
+         f"{V('pers.diff.success', -_hs.vs_spread, 'up1')} points lower in success rate (p = {V('pers.diff.success.p', _hs.vs_spread_p, 'pval')}), yet defenses blitz heavy personnel nearly twice as often. "
+         f"The reason is not the one Section 2.4 gives. Extra blockers did not stop the rush: a blitz raised pressure by {V('pers.pressure.heavy', -prout.loc[('pressure', HV_)].edge, 'up1')} points against heavy personnel and "
+         f"{V('pers.pressure.spread', -prout.loc[('pressure', SP_)].edge, 'up1')} against spread. It also gave up {V('pers.conv.heavy', -prout.loc[('conv', HV_)].edge, 'up1')} points more first downs and touchdowns against heavy personnel, "
+         f"against {V('pers.conv.spread', -prout.loc[('conv', SP_)].edge, 'up1')} against spread.</p>")
+H.append(f"<p><b>With runs counted, that gap is not established.</b> Offenses in heavy personnel pass on only {pct('pers.game.Heavy (0-1 WR).pass_share', prgame.loc[HV_].pass_share)} of plays, and Rule 1's run edge is largest there "
+         f"({e3('pers.game.Heavy (0-1 WR).edge_run', prgame.loc[HV_].edge_run)}, against {e3('pers.game.Spread (3+ WR).edge_run', prgame.loc[SP_].edge_run)} for spread). The all-plays upper bound is no lower for heavy personnel than for spread "
+         f"(difference {e3('pers.all.diff', prhs.heavy_minus_spread)}, p = {V('pers.all.diff.p', prhs.p, 'pval')}). The break-even is the safer guide: a blitz against heavy personnel pays over all plays only if it saves at least "
+         f"{f3('pers.break_even.heavy', prgame.loc[HV_].break_even_run)} expected points per run, which is {pct('pers.flag_needed', prhs.flag_share_needed, 0)} of what Rule 1 shows. So against heavy personnel a blitz is a bet on the run. Against spread and balanced personnel "
+         "the point estimates on passes are positive, so a blitz there does not need to help against the run to break even.</p>")
+rows = []
+for g_ in ["1st down", "2nd down", "3rd and 4th down"]:
+    r_ = [g_]
+    for c_ in CLS:
+        x, k = prdown.loc[(g_, c_)], f"pers.down.{g_}.{c_}"
+        r_.append(f"{e3(f'{k}.edge', x.edge)} ({V(f'{k}.p', x.p, 'pval')}; {V(f'{k}.n', x.plays, 'int')})")
+    rows.append(r_)
+H.append("<p>Blitz edge on passes by down, 2022-2025 (p; dropbacks):</p>")
+H.append(table(["Down"] + CLS, rows))
+H.append("<p>By down, only the second-down loss against heavy personnel falls below 0.05, and one of nine cells at that level would not survive a correction for nine tests. The heavy cells on third and fourth down are too small to read.</p>")
+rows = []
+for era_ in ["2016-2021", "2022-2025", "2016-2025"]:
+    x, y_, k = prnear.loc[(era_, "epa", HV_)], prnear.loc[(era_, "success", HV_)], f"pers.near.{era_}"
+    rows.append([era_ + (" (translated calls)" if era_ == "2016-2021" else ""), V(f"{k}.n", x.plays, "int"), pct(f"{k}.blitz_rate", x.blitz_rate),
+                 f"{e3(f'{k}.edge', x.edge)} ({V(f'{k}.p', x.p, 'pval')})", f"{e3(f'{k}.vs_spread', x.vs_spread)} ({V(f'{k}.vs_spread.p', x.vs_spread_p, 'pval')})",
+                 f"{V(f'{k}.success', y_.edge, 'pts1')} ({V(f'{k}.success.p', y_.p, 'pval')})"])
+_no, _nf = prnear.loc[("2022-2025", "epa, outside the 10", HV_)], prnear.loc[("2022-2025", "epa, class-by-yard-line effects", HV_)]
+_na = prnear_all.loc[HV_]
+H.append("<p><b>The loss is concentrated inside the 10-yard line.</b> These models add an effect for the exact yard line. Heavy personnel, passes only:</p>")
+H.append(table(["Seasons", "Dropbacks", "Blitz rate", "Blitz edge, EPA (p)", "Difference from spread (p)", "Blitz edge, success rate in points (p)"], rows))
+H.append(f"<p>Outside the 10, the 2022-2025 edge against heavy personnel is {e3('pers.outside.edge', _no.edge)} (p = {V('pers.outside.p', _no.p, 'pval')}). Inside it, the loss appears in both charting eras, and the older counts, if anything, flatter the blitz (Section 1.5). "
+         f"It is still a result found by looking: the 10-yard line was chosen after seeing the data, and giving each personnel class its own yard-line effects cuts the 2022-2025 estimate to {e3('pers.near.flex.edge', _nf.edge)} (p = {V('pers.near.flex.p', _nf.p, 'pval')}). "
+         f"Runs matter here too. Offenses in heavy personnel pass on {pct('pers.near.pass_share', _na.pass_share)} of plays inside the 10, and a blitz would have to save {f3('pers.near.break_even', _na.break_even_run)} points per run to break even; "
+         f"Rule 1's upper bound is {f3('pers.near.edge_run', _na.edge_run)} (standard error {f3('pers.near.se_run', _na.se_run)}). The all-plays upper bound is {e3('pers.near.edge_all', _na.edge_all)} (standard error {f3('pers.near.se_all', _na.se_all)}), so over all plays the answer is open.</p>")
+H.append("<p><b>What a staff can use.</b> Near the goal line against one receiver or none, sending five or more has been costly when the offense throws, so the call rests on expecting a run. If that holds, this is where a pass tell is worth the most. "
+         "Elsewhere on the field, these data do not show that personnel alone is a reason to change the blitz rate.</p>")
+H.append("<h3>5.7 Limits and next steps</h3><ul>"
          "<li>Rule 1 overstates how well blitzes do against runs, so every run and all-plays estimate in 5.2 is an upper bound; the break-even figures do not depend on Rule 1.</li>"
          "<li>The pass edges in 5.2 use Next Gen Stats' 2017-2019 counts, which partly record the play's result (Section 1.5), so they may be too high as well, and the break-even figures, which are built from them, would then be too generous to the blitz.</li>"
          "<li>Runs (2017-2019) and pass designs (2022-2026) come from different seasons. Putting runs and pass designs in one game for the same season needs full tracking (Rule 2).</li>"

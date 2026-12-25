@@ -56,6 +56,21 @@ def personnel_from_ngs(s):
     return f"{d.get('RB', 0)}{d.get('TE', 0)}"
 
 
+def wr_from_positions(pos):
+    """Wide receivers listed on the field (2023+). Counted, not inferred as 5 - RB - TE, which miscounts plays with a sixth lineman."""
+    if personnel_from_positions(pos) is np.nan:
+        return np.nan
+    return pos.split(";").count("WR")
+
+
+def wr_from_ngs(s):
+    """Wide receivers listed on the field (through 2022)."""
+    if personnel_from_ngs(s) is np.nan:
+        return np.nan
+    m = re.search(r"(\d+) WR", s)
+    return int(m.group(1)) if m else 0
+
+
 def dbs_from_positions(pos):
     if not isinstance(pos, str) or not pos:
         return np.nan
@@ -119,17 +134,19 @@ def load_season(y):
         part = part.rename(columns={"nflverse_game_id": "game_id"})
         if "offense_positions" in part.columns:
             part["off_pers"] = part["offense_positions"].map(personnel_from_positions)
+            part["off_wr"] = part["offense_positions"].map(wr_from_positions)
             part["def_dbs"] = part["defense_positions"].map(dbs_from_positions)
         else:
             part["off_pers"] = part["offense_personnel"].map(personnel_from_ngs)
+            part["off_wr"] = part["offense_personnel"].map(wr_from_ngs)
             part["def_dbs"] = part["defense_personnel"].map(dbs_from_ngs)
         part["ngs_rushers"] = part["number_of_pass_rushers"] if y <= 2022 else np.nan
-        keep = ["game_id", "play_id", "off_pers", "def_dbs", "offense_formation", "defenders_in_box",
+        keep = ["game_id", "play_id", "off_pers", "off_wr", "def_dbs", "offense_formation", "defenders_in_box",
                 "was_pressure", "time_to_throw", "defense_man_zone_type", "defense_coverage_type", "ngs_rushers"]
         part = part[keep].drop_duplicates(["game_id", "play_id"])
         df = df.merge(part, on=["game_id", "play_id"], how="left")
     except FileNotFoundError:
-        for c in ["off_pers", "def_dbs", "offense_formation", "defenders_in_box", "was_pressure",
+        for c in ["off_pers", "off_wr", "def_dbs", "offense_formation", "defenders_in_box", "was_pressure",
                   "time_to_throw", "defense_man_zone_type", "defense_coverage_type", "ngs_rushers"]:
             df[c] = np.nan
     # one rusher count per play: NGS before 2022, FTN from 2022
@@ -207,7 +224,7 @@ def main():
         "score_differential", "wp", "rushers", "n_blitzers", "blitz", "ftn_blitz", "rush_type",
         "epa", "success", "wpa", "conv", "explosive", "turnover", "sack", "interception",
         "complete_pass", "pass_attempt", "qb_scramble", "yards_gained", "air_yards", "pressure",
-        "time_to_throw", "off_pers", "off_pers_grp", "def_dbs", "def_pkg", "qb_align", "empty",
+        "time_to_throw", "off_pers", "off_wr", "off_pers_grp", "def_dbs", "def_pkg", "qb_align", "empty",
         "formation", "box", "is_play_action", "is_screen_pass", "is_rpo", "is_motion",
         "is_no_huddle", "man_zone", "coverage", "passer_player_name", "desc",
     ]]

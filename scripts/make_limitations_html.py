@@ -82,7 +82,7 @@ rows = [
      "Requires FTN's blitzer count (2022-2025); plays with a missing blitzer count are a separate category.", "Rush-type tables limited to 2022-2025.", "No pre-2022 rush types."],
     ["Personnel and formation coding", "Minor", "Personnel and formation tables",
      "Fullbacks counted as backs (a collaborator's version that missed this got different two-back results). Formation comes from NGS labels before 2022 and FTN quarterback location after; empty backfield is coded differently in each.",
-     "Coding documented; independent re-check matches.", "Era differences in formation coding not quantified."],
+     "Coding documented; independent re-check matches. Receivers are now counted from the players listed; before December 25, 2026 they were inferred from backs and tight ends, which put plays with a sixth lineman in too light a class.", "Era differences in formation coding not quantified."],
     ["Play-by-play can be revised", "Minor", "EPA-based numbers",
      "nflverse rebuilds play-by-play when its EPA model changes.", "Fact-check notebook notes that EPA numbers could move slightly; counts and rates should not.", "Pin a data snapshot for the final version."],
 ]
@@ -149,7 +149,7 @@ rows = [
      "Treated as the most blitzing could plausibly be worth on runs, because both kinds of flag error favor the blitz.",
      "Cannot rule out that blitzing costs the defense on early-down runs, which is what the first-down conclusion needs."],
     ["Film check of Rule 1 (not yet done)", "Major", "Whether the run flag can be trusted",
-     "Not started. Protocol in paper Section 5.6: chart a random sample of 300-500 early-down runs from All-22 film (were five or more defenders sent at the snap?) and measure agreement with the flag.",
+     "Not started. Protocol in paper Section 5.7: chart a random sample of 300-500 early-down runs from All-22 film (were five or more defenders sent at the snap?) and measure agreement with the flag.",
      "Needs All-22 access and charting time (Devin).", "Until done, run-play results stay upper bounds."],
     ["Blitz tendency as a stand-in (public data)", "Major", "An alternative without tracking",
      "A defense's situational blitz rate on passes predicts only a third of its actual calls and implies a pass-play effect of 0.35 EPA vs 0.016 measured directly.",
@@ -175,7 +175,7 @@ rows = [
     ["Season definitions differ", "Minor", "Archetype inputs",
      "Mobility uses regular season and playoffs; Next Gen Stats time to throw is regular season only; 2026 uses Weeks 1-11.", "Stated in the paper.", "None."],
     ["Joint model is linear with few interactions", "Moderate", "Section 3.5 of the paper",
-     "Formation, personnel and package effects are added, not combined; heavy personnel's change (-0.072) is just short of significance (p 0.053).", "Reported with standard errors.", "No richer model tested."],
+     "Formation, personnel and package effects are added, not combined; heavy personnel's change (-0.057) is not significant (p 0.118).", "Reported with standard errors.", "No richer model tested."],
     ["Equilibrium test is cross-team only", "Moderate", "Equilibrium section of the notes",
      "Correlation between team blitz rate and blitz edge (+0.18 on 3rd & 10+) is a weak test.", "Reported as weak; paper 6.2 adds serial-correlation and predictability tests: calls streak within games (well beyond a shuffled placebo) and are moderately predictable (AUC 0.666), but predictable blitzes paid no less.",
      "Predictability is measured with public pre-snap information only; what offenses actually read at the line is not in the data."],
@@ -186,7 +186,7 @@ H.append(table(HDR, rows))
 H.append("<h2>6. How far the checking goes</h2>")
 rows = [
     ["Same author for analysis and checks", "Major", "Confidence in every number",
-     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 1,192 paper numbers and 52 quarterback labels with separate code (1,244 of 1,244 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
+     f"The {a('fact-check notebook', NOTEBOOK)} recomputes all 1,298 paper numbers and 52 quarterback labels with separate code (1,350 of 1,350 match); verify_independent.py checks 217 research-notes values (217 match). Both were written by Claude.",
      "Code paths kept separate; outside comparisons with FTN, Opta and ESPN.", "An outside person rebuilding two headline numbers (25.6% blitz rate, +0.021 edge, 2022-2026) with their own code."],
     ["Outside sources partly checked from search text", "Minor", "Published-statistics citations",
      "Some background sources were read from search-result text rather than opened; one (Burke 2008) could not be opened. Every source cited in the paper draft has now been opened (the last five on December 19, 2026).", "Status of each source in the fact-check log.", "Open the remaining 'Indexed' background sources (not cited in the paper) if they are used."],

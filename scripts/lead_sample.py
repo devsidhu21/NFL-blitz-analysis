@@ -139,8 +139,7 @@ prop.to_csv(f"{OUT}/propensity_weighting.csv", index=False)
 
 # ---------- 6. looks and quarterbacks ----------
 j = d[(d.season <= 2025) & d.off_pers.notna() & d.def_dbs.notna() & d.qb_align.notna()].copy()
-n = j.off_pers.astype(str)
-wr = 5 - n.str[0].astype(int) - n.str[1].astype(int)
+wr = j.off_wr
 j["off_cls"] = np.where(wr >= 3, "Spread (3+ WR)", np.where(wr == 2, "Balanced (2 WR)", "Heavy (0-1 WR)"))
 j["def_cls"] = np.where(j.def_dbs <= 4, "Base (4 or fewer DB)", np.where(j.def_dbs == 5, "Nickel (5 DB)", "Dime+ (6+ DB)"))
 j["form"] = np.where(j["empty"] == 1, "Empty backfield", np.where(j.qb_align == "Under center", "Under center", "Shotgun/pistol"))

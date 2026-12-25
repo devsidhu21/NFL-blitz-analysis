@@ -1,6 +1,6 @@
 """Tables for the paper draft: blitz vs no blitz and rush types by offensive look (2022-2025).
 
-Offense class by wide receivers on the field (5 - RB/FB - TE): spread = 3+ WR, balanced = 2 WR, heavy = 0-1 WR.
+Offense class by wide receivers listed on the field: spread = 3+ WR, balanced = 2 WR, heavy = 0-1 WR.
 Formation from FTN: empty backfield; otherwise QB under center vs shotgun/pistol.
 Defensive package by DBs on the field: base <= 4, nickel = 5, dime+ >= 6.
 Outputs CSVs in out/paper/.
@@ -15,9 +15,7 @@ OUT = f"{_OUT}/paper"
 os.makedirs(OUT, exist_ok=True)
 d = pd.read_parquet(f"{_DATA}/dropbacks_2016_2026.parquet")
 d = d[(d.season <= 2025) & d.off_pers.notna() & d.def_dbs.notna() & d.qb_align.notna()].copy()
-rb = d.off_pers.str[0].astype(int)
-te = d.off_pers.str[1].astype(int)
-wr = 5 - rb - te
+wr = d.off_wr
 d["off_cls"] = np.select([wr >= 3, wr == 2], ["Spread (3+ WR)", "Balanced (2 WR)"], "Heavy (0-1 WR)")
 d["def_cls"] = np.select([d.def_dbs <= 4, d.def_dbs == 5], ["Base (4 or fewer DB)", "Nickel (5 DB)"], "Dime+ (6+ DB)")
 d["form"] = np.where(d["empty"] == 1, "Empty backfield", np.where(d.qb_align == "Under center", "Under center", "Shotgun/pistol"))

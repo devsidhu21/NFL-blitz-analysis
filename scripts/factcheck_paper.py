@@ -12,7 +12,7 @@ What it does
   5. Writes factcheck_report.csv (one row per number) and prints a summary.
 
 Run:  python factcheck_paper.py [paper_claims.csv] [paper_claims_qb_examples.csv]
-Sections 1.6 and 5.2 also need the Big Data Bowl 2020 train.csv from Kaggle (set BDB2020_TRAIN to its path; default ./train.csv).
+Sections 1.6, 5.2 and 5.6 also need the Big Data Bowl 2020 train.csv from Kaggle (set BDB2020_TRAIN to its path; default ./train.csv).
 Needs: pandas, numpy, scipy, pyarrow (all preinstalled in Google Colab). Takes about 5-10 minutes.
 
 Data snapshot. The paper uses 2016-2025 plus 2026 games played through November 26, 2026; 2026 quarterback
@@ -213,9 +213,29 @@ cb = cv[(cv.defense_coverage_type != "BLOWN") & cv.bl]
 for c in ["COVER_0", "COVER_1"]:
     R[f"coverage_behind_blitz.{c}"] = (cb.defense_coverage_type == c).mean()
 
+# receivers on the field, counted from the listed players
+def wr_value(positions, ngs_string):
+    """Receivers listed on the field; None when the personnel listing is missing. Two plays list no back, tight end or receiver and count as 0."""
+    if isinstance(positions, str) and positions:
+        return count_tokens(positions, ("WR",)) if count_tokens(positions, ("WR", "RB", "FB", "TE")) else None
+    if isinstance(ngs_string, str) and ngs_string:
+        parts = {c.strip().split(" ")[1]: int(c.strip().split(" ")[0]) for c in ngs_string.split(",") if len(c.strip().split(" ")) == 2}
+        return parts.get("WR", 0) if "WR" in parts or "RB" in parts or "TE" in parts else None
+    return None
+
+
+wr_lookup = {}
+for season in range(2016, 2026):
+    part = pd.read_parquet(fetch("pbp_participation", f"pbp_participation_{season}.parquet")).rename(columns={"nflverse_game_id": "game_id"})
+    listed = [wr_value(a, None) for a in part.offense_positions] if "offense_positions" in part.columns else [wr_value(None, b) for b in part.offense_personnel]
+    for gid, pid, w_ in zip(part.game_id, part.play_id, listed):
+        if w_ is not None:
+            wr_lookup.setdefault((gid, int(pid)), w_)
+
 # ------------------------------------------------------------------ 3. results by look (2016-2025, personnel and formation known)
 S = d[(d.season <= 2025) & d.n_rb.notna() & d.dbs.notna() & d.qb.notna()].copy()
-wr = 5 - S.n_rb - S.n_te
+wr = np.array([wr_lookup.get((g, int(p)), np.nan) for g, p in zip(S.game_id, S.play_id)])
+assert not np.isnan(wr).any()
 S["ocls"] = np.where(wr >= 3, "Spread (3+ WR)", np.where(wr == 2, "Balanced (2 WR)", "Heavy (0-1 WR)"))
 S["dcls"] = np.where(S.dbs <= 4, "Base (4 or fewer DB)", np.where(S.dbs == 5, "Nickel (5 DB)", "Dime+ (6+ DB)"))
 S["frm"] = np.where(S.is_empty, "Empty backfield", np.where(S.qb == "U", "Under center", "Shotgun/pistol"))
@@ -438,9 +458,11 @@ def fe_ols(frame, y, xcols, fes, cluster="game_id", nested=("off_game",), kept=N
     for j in range(M.shape[1]):
         rhs = Z.T @ M[:, j]
         try:
-            g, info = cg(ZtZ, rhs, rtol=1e-14, atol=0.0, maxiter=50000, M=pre)
+            g, info = cg(ZtZ, rhs, rtol=1e-12, atol=0.0, maxiter=50000, M=pre)
         except TypeError:  # older scipy
-            g, info = cg(ZtZ, rhs, tol=1e-14, atol=0.0, maxiter=50000, M=pre)
+            g, info = cg(ZtZ, rhs, tol=1e-12, atol=0.0, maxiter=50000, M=pre)
+        if info:  # a tighter tolerance than rounding allows makes the solver drift, so never use an unconverged fit
+            raise RuntimeError(f"fixed effects did not converge: {y} on {xcols}, {fes}")
         M[:, j] -= Z @ g
     yv, X = M[:, 0], M[:, 1:]
     if kept is not None:  # drop regressors that the fixed effects make collinear (as pyfixest does), and report which stayed
@@ -662,7 +684,102 @@ if os.path.exists(BDB2020_TRAIN):
         R[f"{k}.break_even"] = -q * R[f"{k}.edge_pass"] / (1 - q)
         R[f"{k}.break_even_cost"] = -R[f"{k}.break_even"]
 else:
-    print("Big Data Bowl 2020 train.csv not found: Section 1.6 and 5.2 numbers will show as not recomputed")
+    print("Big Data Bowl 2020 train.csv not found: Section 1.6, 5.2 and 5.6 run-play numbers will show as not recomputed")
+
+# ------------------------------------------------------------------ 4d. Section 5.6: blitzing by offensive personnel, written separately from personnel_runs.py
+PCLS = ["Spread (3+ WR)", "Balanced (2 WR)", "Heavy (0-1 WR)"]
+PDOWN = ["1st down", "2nd down", "3rd and 4th down"]
+
+
+def with_class(frame):
+    f = rcell(frame.copy())
+    f["wr_on"] = [wr_lookup.get((g, int(p))) for g, p in zip(f.game_id, f.play_id)]
+    f = f[f.wr_on.notna()].copy()
+    f["pc"] = [PCLS[0] if w >= 3 else (PCLS[1] if w == 2 else PCLS[2]) for w in f.wr_on]
+    f["dg"] = [PDOWN[min(int(x), 3) - 1] for x in f.down]
+    f["pc_dg"] = f.pc + f.dg
+    f["yard"] = f.yardline_100.astype(int).astype(str)
+    f["pc_yard"] = f.pc + f.yard
+    return f
+
+
+def class_edges(f, call, y="epa", extra_fe=()):
+    """{class: (edge, se, p)} and {class: (edge minus the spread edge, se, p)}."""
+    f = f.copy()
+    f["yy"] = f[y].astype(float)
+    for i, c in enumerate(PCLS):
+        f[f"pc{i}"] = np.where(f.pc == c, f[call].astype(float), 0.0)
+    b, se, p = fe_ols(f, "yy", ["pc0", "pc1", "pc2", "ydstogo"], FE3 + ["pc_dg"] + list(extra_fe))
+    own = {c: (-b[i], se[i], p[i]) for i, c in enumerate(PCLS)}
+    gap = {PCLS[1]: combo(b, [1.0, -1.0]), PCLS[2]: combo(b, [1.0, 0.0, -1.0])}
+    return own, gap
+
+
+success_of = pd.concat([pd.read_parquet(fetch("pbp", f"play_by_play_{s}.parquet"), columns=["game_id", "play_id", "success"]) for s in range(2016, 2026)])
+PD_ = with_class(d[d.season <= 2025].merge(success_of, on=["game_id", "play_id"], how="left"))
+PF_ = PD_[PD_.season >= 2022]
+HV = PCLS[2]
+own, gap = class_edges(PF_, "bl")
+R["pers.diff.epa"], R["pers.diff.epa.p"] = gap[HV][0], gap[HV][2]
+_, gs = class_edges(PF_, "bl", "success")
+R["pers.diff.success"], R["pers.diff.success.p"] = -gs[HV][0], gs[HV][2]
+for nm, col in [("pressure", "pres"), ("conv", "fd")]:
+    o, _ = class_edges(PF_[PF_[col].notna()], "bl", col)
+    R[f"pers.{nm}.heavy"], R[f"pers.{nm}.spread"] = -o[HV][0], -o[PCLS[0]][0]
+for g_ in PDOWN:
+    x = PF_[PF_.dg == g_]
+    o, _ = class_edges(x, "bl")
+    for c in PCLS:
+        k = f"pers.down.{g_}.{c}"
+        R[f"{k}.edge"], R[f"{k}.p"], R[f"{k}.n"] = o[c][0], o[c][2], int((x.pc == c).sum())
+near = PD_[PD_.yardline_100 <= 10]
+for era_, x in [("2016-2021", near[near.season <= 2021]), ("2022-2025", near[near.season >= 2022]), ("2016-2025", near)]:
+    k = f"pers.near.{era_}"
+    o, g = class_edges(x, "p_one", "epa", ["yard"])
+    if era_ == "2022-2025":
+        near_pass = o
+    R[f"{k}.n"], R[f"{k}.blitz_rate"] = int((x.pc == HV).sum()), x[x.pc == HV].p_one.mean()
+    R[f"{k}.edge"], R[f"{k}.p"], R[f"{k}.vs_spread"], R[f"{k}.vs_spread.p"] = o[HV][0], o[HV][2], g[HV][0], g[HV][2]
+    o, _ = class_edges(x, "p_one", "success", ["yard"])
+    R[f"{k}.success"], R[f"{k}.success.p"] = o[HV][0], o[HV][2]
+o, _ = class_edges(near[near.season >= 2022], "p_one", "epa", ["yard", "pc_yard"])
+R["pers.near.flex.edge"], R["pers.near.flex.p"] = o[HV][0], o[HV][2]
+o, _ = class_edges(PF_[PF_.yardline_100 > 10], "bl")
+R["pers.outside.edge"], R["pers.outside.p"] = o[HV][0], o[HV][2]
+if os.path.exists(BDB2020_TRAIN):
+    RN_ = with_class(runs)
+    now = []
+    for y in range(2022, 2026):
+        x = pbp_all[y]
+        x = x[(x.play_type == "run") & (x.qb_dropback != 1) & (x.qb_kneel != 1) & x.down.notna() & x.epa.notna()]
+        f = pd.read_parquet(fetch("ftn_charting", f"ftn_charting_{y}.parquet"), columns=["nflverse_game_id", "nflverse_play_id", "is_qb_sneak"])
+        sneaks = set(zip(f.nflverse_game_id[f.is_qb_sneak == True], f.nflverse_play_id[f.is_qb_sneak == True].astype(int)))  # noqa: E712
+        now.append(x[[(g, int(p)) not in sneaks for g, p in zip(x.game_id, x.play_id)]])
+    now = with_class(pd.concat(now, ignore_index=True))
+
+    def together(pass_own, run_own, c, n_pass, n_run):
+        q = n_pass / (n_pass + n_run)
+        e, s = q * pass_own[c][0] + (1 - q) * run_own[c][0], np.sqrt((q * pass_own[c][1]) ** 2 + ((1 - q) * run_own[c][1]) ** 2)
+        return q, e, s, -q * pass_own[c][0] / (1 - q)
+
+    ro, _ = class_edges(RN_, "bl")
+    res = {}
+    for c in PCLS:
+        k = f"pers.game.{c}"
+        q, e, s, be = res[c] = together(own, ro, c, (PF_.pc == c).sum(), (now.pc == c).sum())
+        R[f"{k}.dropbacks"], R[f"{k}.runs"] = int((PF_.pc == c).sum()), int((RN_.pc == c).sum())
+        R[f"{k}.blitz_rate"], R[f"{k}.pass_share"] = PF_[PF_.pc == c].bl.mean(), q
+        R[f"{k}.edge_pass"], R[f"{k}.p_pass"], R[f"{k}.edge_run"], R[f"{k}.p_run"] = own[c][0], own[c][2], ro[c][0], ro[c][2]
+        R[f"{k}.edge_all"], R[f"{k}.p_all"], R[f"{k}.break_even"] = e, 2 * stats.norm.sf(abs(e / s)), be
+    gap_all = res[HV][1] - res[PCLS[0]][1]
+    R["pers.all.diff"] = gap_all
+    R["pers.all.diff.p"] = 2 * stats.norm.sf(abs(gap_all) / np.sqrt(res[HV][2] ** 2 + res[PCLS[0]][2] ** 2))
+    R["pers.break_even.heavy"], R["pers.flag_needed"] = res[HV][3], res[HV][3] / ro[HV][0]
+    nr, _ = class_edges(RN_[RN_.yardline_100 <= 10], "bl", "epa", ["yard"])
+    n_near = ((near.season >= 2022) & (near.pc == HV)).sum()
+    q, e, s, be = together(near_pass, nr, HV, n_near, ((now.pc == HV) & (now.yardline_100 <= 10)).sum())
+    R["pers.near.pass_share"], R["pers.near.edge_all"], R["pers.near.se_all"], R["pers.near.break_even"] = q, e, s, be
+    R["pers.near.edge_run"], R["pers.near.se_run"] = nr[HV][0], nr[HV][1]
 
 # pass designs, 2022-2026
 C = d[(d.season >= 2022) & d.is_screen_pass.notna()].copy()
