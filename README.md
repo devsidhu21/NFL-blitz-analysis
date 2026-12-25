@@ -89,6 +89,7 @@ python scripts/decision_matrix.py           # out/decision/*.csv, matrix.json (S
 python scripts/make_paper_html.py           # out/paper_draft.html, out/paper_claims.csv
 (cd out && BDB2020_TRAIN=../data/bdb2020/train.csv python ../scripts/factcheck_paper.py paper_claims.csv paper_claims_qb_examples.csv)
 python scripts/export_workbook.py           # out/nfl_blitz_data_tables_v4.xlsx
+python scripts/make_factcheck_html.py SHEET_URL NOTEBOOK_URL   # out/factcheck_log.html; reads the counts from out/factcheck_report.csv, so run it after factcheck_paper.py
 ```
 
 Run `factcheck_paper.py` with `NFL_DATA` pointing at the data folder (for example `NFL_DATA=../data`), or it downloads its own copy. It writes `factcheck_report.csv` and prints how many of the paper's numbers match.
