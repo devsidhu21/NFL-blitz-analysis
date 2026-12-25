@@ -115,6 +115,8 @@ QB = [
     ("QB - edge with QB controls", "qb/robustness_qb_controls"),
     ("QB - edge by type in-game", "qb/blitz_x_archetype_within_game"),
     ("QB - last season's label", "qb/blitz_by_prior_season_archetype"),
+    ("QB - label flip rates", "qb/archetype_flip_rates"),
+    ("QB - continuous models", "qb/continuous_qb_models"),
 ]
 
 DEFS = [
@@ -134,6 +136,22 @@ DEFS = [
     ("Off - man-zone calls 2023-25", "offense/man_zone_calls_2023_2025_tidy"),
     ("Off - edge by coverage", "offense/blitz_edge_by_coverage_2023_2025_tidy"),
     ("Off - design x call 2023-25", "offense/design_by_call_2023_2025_tidy"),
+    ("Eq - third down side by side", "eq/third_down_side_by_side"),
+    ("Eq - serial correlation", "eq/serial_correlation"),
+    ("Eq - predictability", "eq/predictability"),
+    ("Eq - predictability thirds", "eq/predictability_terciles"),
+    ("Eq - out of sample", "eq/out_of_sample"),
+    ("Eq - out-of-sample cells", "eq/out_of_sample_cells"),
+    ("Eq - win probability", "eq/win_probability"),
+    ("Eq - propensity weighting", "eq/propensity_weighting"),
+    ("Lead - 2022 provider check", "lead/provider_check_2022"),
+    ("Lead - 2022 disagreements", "lead/provider_disagreements_2022"),
+    ("Lead - situations", "lead/situations"),
+    ("Lead - win probability", "lead/win_probability"),
+    ("Lead - propensity weighting", "lead/propensity_weighting"),
+    ("Lead - joint look model", "lead/joint_model"),
+    ("Lead - quarterback", "lead/quarterback"),
+    ("Decision matrix (all views)", "decision/matrix_long"),
     ("Fact-check - paper numbers", "factcheck_report"),
 ]
 
@@ -213,6 +231,11 @@ ABOUT = [
     ["Shrunk edge (EB)", "Empirical-Bayes estimate: each team-season's edge pulled toward the league value for that season and situation in proportion to its noise. A shrink weight of 0 means the team's edge cannot be told apart from noise."],
     ["Regression-adjusted", "OLS with offense-season and defense-season fixed effects, situation x field position x score x quarter cells, and yards to go; standard errors clustered by game. Coefficient is the blitz effect (negative EPA = blitz better for defense)."],
     ["QB archetypes", "Per QB-season. Mobility = (scrambles + designed QB runs) / (dropbacks + designed QB runs), from play-by-play (kneels excluded). Release speed = NFL Next Gen Stats average time to throw (snap to throw, pass attempts, sacks excluded). Among QB-seasons with 150+ dropbacks: mobile = top 30% mobility; quick release = below-median time to throw. Under 150 dropbacks = backup / low volume. 2026 uses Weeks 1-11."],
+    ["QB label buffer", "Within 1.5 points of the mobility cut-off or 0.05 s of the time-to-throw median, a QB keeps the side he was on the season before (if that season also qualified); a second straight season on the other side switches him. 'archetype' is the buffered label used throughout; 'archetype_raw' uses the cut-offs alone. 'QB - label flip rates' compares how often each changes between back-to-back seasons."],
+    ["QB continuous models", "'QB - continuous models': mobility (per 5 points) and time to throw (per 0.1 s), centered on the cut-offs, instead of archetype groups; selection with defense-season + situation cell FE, edge with offense-game + situation cell FE; qualifying QB-seasons only."],
+    ["Lead sample (2022-2026)", "'Lead - ...' tabs (lead_sample.py): the paper's headline, third-down, late-game, quarterback and many-comparisons results on seasons FTN charted throughout. The provider check compares the blitz effect on the same 2022 plays using FTN's call and the translated Next Gen Stats count; the translated count overstates what a blitz does, so tabs that pool 2016-2021 may be too favorable to the blitz. In 'Lead - situations', blitz_effect is blitz minus no blitz; the edge is its negative."],
+    ["Further equilibrium tests", "'Eq - ...' tabs (paper Sections 4.7 and 6, equilibrium_tests.py): third-down EPA, conversion, sack and explosive effects (one definition, offense-game + cell FE); serial correlation of each provider's own calls (defense-season or defense-game + cell FE, with a 20-shuffle placebo, seed 2026); a pre-snap logistic model of the 2022-2025 FTN call (season-out predictions) and the edge by predicted probability; situation-by-score cells picked on 2016-2023 and checked on 2024-2026; win probability added in the 4th quarter within 8 points; propensity weighting on 2016-2025 calls as charted. Edge = EPA (or WPA) without a blitz minus with one; effects on rates are blitz minus no blitz."],
+    ["Decision matrix", "'Decision matrix (all views)' (paper Section 7, decision_matrix.py): blitz edge for each situation x QB archetype cell on 2022-2026, for every formation x score filter. shrunk_edge pulls a thin cell toward its situation (main matrix) or toward the main matrix's cell (filtered views) by empirical Bayes; lean = Blitz above +0.02, Don't blitz below -0.02, otherwise Mix; Firm = passes a 10% Benjamini-Hochberg rate within its matrix; Too few plays = under 150 expected blitzes."],
     ["QB controls", "'QB - edge with QB controls' re-estimates the blitz edge with (a) offense-season + defense-season fixed effects, (b) + QB-season fixed effects, (c) offense-game fixed effects; all with situation x field position x score x quarter cells and yards to go; standard errors clustered by game."],
     ["Limitation", "Blitzes are only charted on dropbacks, so these tables cannot show what a blitz does against a called run."],
     [""],
