@@ -213,9 +213,29 @@ cb = cv[(cv.defense_coverage_type != "BLOWN") & cv.bl]
 for c in ["COVER_0", "COVER_1"]:
     R[f"coverage_behind_blitz.{c}"] = (cb.defense_coverage_type == c).mean()
 
+# receivers on the field, counted from the listed players
+def wr_value(positions, ngs_string):
+    """Receivers listed on the field; None when the personnel listing is missing. Two plays list no back, tight end or receiver and count as 0."""
+    if isinstance(positions, str) and positions:
+        return count_tokens(positions, ("WR",)) if count_tokens(positions, ("WR", "RB", "FB", "TE")) else None
+    if isinstance(ngs_string, str) and ngs_string:
+        parts = {c.strip().split(" ")[1]: int(c.strip().split(" ")[0]) for c in ngs_string.split(",") if len(c.strip().split(" ")) == 2}
+        return parts.get("WR", 0) if "WR" in parts or "RB" in parts or "TE" in parts else None
+    return None
+
+
+wr_lookup = {}
+for season in range(2016, 2026):
+    part = pd.read_parquet(fetch("pbp_participation", f"pbp_participation_{season}.parquet")).rename(columns={"nflverse_game_id": "game_id"})
+    listed = [wr_value(a, None) for a in part.offense_positions] if "offense_positions" in part.columns else [wr_value(None, b) for b in part.offense_personnel]
+    for gid, pid, w_ in zip(part.game_id, part.play_id, listed):
+        if w_ is not None:
+            wr_lookup.setdefault((gid, int(pid)), w_)
+
 # ------------------------------------------------------------------ 3. results by look (2016-2025, personnel and formation known)
 S = d[(d.season <= 2025) & d.n_rb.notna() & d.dbs.notna() & d.qb.notna()].copy()
-wr = 5 - S.n_rb - S.n_te
+wr = np.array([wr_lookup.get((g, int(p)), np.nan) for g, p in zip(S.game_id, S.play_id)])
+assert not np.isnan(wr).any()
 S["ocls"] = np.where(wr >= 3, "Spread (3+ WR)", np.where(wr == 2, "Balanced (2 WR)", "Heavy (0-1 WR)"))
 S["dcls"] = np.where(S.dbs <= 4, "Base (4 or fewer DB)", np.where(S.dbs == 5, "Nickel (5 DB)", "Dime+ (6+ DB)"))
 S["frm"] = np.where(S.is_empty, "Empty backfield", np.where(S.qb == "U", "Under center", "Shotgun/pistol"))
@@ -438,9 +458,11 @@ def fe_ols(frame, y, xcols, fes, cluster="game_id", nested=("off_game",), kept=N
     for j in range(M.shape[1]):
         rhs = Z.T @ M[:, j]
         try:
-            g, info = cg(ZtZ, rhs, rtol=1e-14, atol=0.0, maxiter=50000, M=pre)
+            g, info = cg(ZtZ, rhs, rtol=1e-12, atol=0.0, maxiter=50000, M=pre)
         except TypeError:  # older scipy
-            g, info = cg(ZtZ, rhs, tol=1e-14, atol=0.0, maxiter=50000, M=pre)
+            g, info = cg(ZtZ, rhs, tol=1e-12, atol=0.0, maxiter=50000, M=pre)
+        if info:  # a tighter tolerance than rounding allows makes the solver drift, so never use an unconverged fit
+            raise RuntimeError(f"fixed effects did not converge: {y} on {xcols}, {fes}")
         M[:, j] -= Z @ g
     yv, X = M[:, 0], M[:, 1:]
     if kept is not None:  # drop regressors that the fixed effects make collinear (as pyfixest does), and report which stayed
@@ -665,23 +687,6 @@ else:
     print("Big Data Bowl 2020 train.csv not found: Section 1.6, 5.2 and 5.6 run-play numbers will show as not recomputed")
 
 # ------------------------------------------------------------------ 4d. Section 5.6: blitzing by offensive personnel, written separately from personnel_runs.py
-def wr_value(positions, ngs_string):
-    """Receivers listed on the field; None when no back, tight end or receiver is listed."""
-    if isinstance(positions, str) and positions:
-        return count_tokens(positions, ("WR",)) if count_tokens(positions, ("WR", "RB", "FB", "TE")) else None
-    if isinstance(ngs_string, str) and ngs_string:
-        parts = {c.strip().split(" ")[1]: int(c.strip().split(" ")[0]) for c in ngs_string.split(",") if len(c.strip().split(" ")) == 2}
-        return parts.get("WR", 0) if sum(parts.get(k, 0) for k in ("WR", "RB", "TE")) else None
-    return None
-
-
-wr_lookup = {}
-for season in range(2016, 2026):
-    part = pd.read_parquet(fetch("pbp_participation", f"pbp_participation_{season}.parquet")).rename(columns={"nflverse_game_id": "game_id"})
-    listed = [wr_value(a, None) for a in part.offense_positions] if "offense_positions" in part.columns else [wr_value(None, b) for b in part.offense_personnel]
-    for gid, pid, w_ in zip(part.game_id, part.play_id, listed):
-        if w_ is not None:
-            wr_lookup.setdefault((gid, int(pid)), w_)
 PCLS = ["Spread (3+ WR)", "Balanced (2 WR)", "Heavy (0-1 WR)"]
 PDOWN = ["1st down", "2nd down", "3rd and 4th down"]
 
@@ -715,8 +720,6 @@ PD_ = with_class(d[d.season <= 2025].merge(success_of, on=["game_id", "play_id"]
 PF_ = PD_[PD_.season >= 2022]
 HV = PCLS[2]
 own, gap = class_edges(PF_, "bl")
-hv_drop = PF_[PF_.pc == HV]
-R["pers.heavy.n"], R["pers.missed"] = len(hv_drop), int((5 - hv_drop.n_rb - hv_drop.n_te >= 2).sum())
 R["pers.diff.epa"], R["pers.diff.epa.p"] = gap[HV][0], gap[HV][2]
 _, gs = class_edges(PF_, "bl", "success")
 R["pers.diff.success"], R["pers.diff.success.p"] = -gs[HV][0], gs[HV][2]

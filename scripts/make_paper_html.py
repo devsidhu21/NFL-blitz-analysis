@@ -224,7 +224,6 @@ prdown = pd.read_csv(f"{PRD}/pass_edge_by_class_and_down.csv").set_index(["down_
 prout = pd.read_csv(f"{PRD}/pass_outcomes_by_class.csv").set_index(["outcome", "cls"])
 prnear = pd.read_csv(f"{PRD}/inside_10_by_class.csv").set_index(["era", "outcome", "cls"])
 prnear_all = pd.read_csv(f"{PRD}/inside_10_all_plays.csv").set_index("cls")
-prcheck = pd.read_csv(f"{PRD}/class_check.csv").set_index("inferred")
 prrun = pd.read_csv(f"{PRD}/run_flag_edge_by_class.csv").set_index("cls")
 odes = pd.read_csv(f"{OFD}/pass_designs_2022_2026.csv").set_index("design")
 oant = pd.read_csv(f"{OFD}/anticipation_2022_2026.csv")
@@ -332,7 +331,7 @@ H.append(f"<p>A simulated pressure brings a non-traditional rusher in exchange f
          f"Cover 0 is man coverage with no deep defender, usually behind a rush of six or more ({a('The Scouting Academy', SRC['cover0'])}). "
          "Rush types that depend on who rushes (simulated pressure) can only be identified in FTN's 2022-2025 charting.</p>")
 H.append("<h3>1.3 Offensive, defensive and quarterback looks</h3><ul>"
-         "<li><b>Offensive personnel class</b>, by wide receivers on the field: spread (3 or more WR), balanced (2 WR, as in 12 or 21 personnel), heavy (0-1 WR, as in 13 or 22). Fullbacks count as backs.</li>"
+         "<li><b>Offensive personnel class</b>, by wide receivers on the field: spread (3 or more WR), balanced (2 WR, as in 12 or 21 personnel), heavy (0-1 WR, as in 13 or 22). Fullbacks count as backs. Receivers are counted from the players listed on the field, so a sixth offensive lineman does not count as a receiver.</li>"
          "<li><b>Formation</b>: shotgun or pistol; under center; empty backfield (no back next to or behind the quarterback).</li>"
          "<li><b>Play design</b>: play action, screens and run-pass options (RPOs), charted by FTN from 2022.</li>"
          "<li><b>Defensive package</b>, by defensive backs on the field: base (4 or fewer), nickel (5), dime or more (6+).</li>"
@@ -844,12 +843,9 @@ H.append(f"<p>The blitz edge is about the same behind man ({e3('off.cov.Man.edge
 H.append("<h3>5.6 Blitzing by offensive personnel, runs included</h3>")
 CLS = ["Spread (3+ WR)", "Balanced (2 WR)", "Heavy (0-1 WR)"]
 SP_, HV_ = CLS[0], CLS[2]
-_missed = prcheck.loc[CLS[:2], HV_].sum()
 H.append("<p>Section 3.2 found no gain from blitzing heavy personnel on passes. But offenses in heavy personnel mostly run, and the defense calls the blitz before it knows which is coming, so the pass result alone cannot say whether to blitz. "
          "This section puts the two together. Passes are 2022-2025 dropbacks with FTN's count (2026 personnel is not published yet). Runs are 2017-2019 with Rule 1's flag, so the run and all-plays edges are upper bounds, as in 5.2, and they assume blitzes did as well against runs in 2022-2025 as in 2017-2019. "
          "Each edge comes from a model with offense-season, defense-season, situation-cell and personnel-by-down effects and yards to go, standard errors clustered by game; the pass share is from 2022-2025, without quarterback sneaks.</p>")
-H.append(f"<p>Personnel here counts the receivers listed on the field. Section 3 infers them from the number of backs and tight ends, which puts plays with a sixth offensive lineman one class too light: {V('pers.missed', _missed, 'int')} of the "
-         f"{V('pers.heavy.n', prpass.loc[HV_].plays, 'int')} heavy dropbacks here fall in a lighter class there.</p>")
 rows = []
 for c_ in CLS:
     x, k = prgame.loc[c_], f"pers.game.{c_}"
